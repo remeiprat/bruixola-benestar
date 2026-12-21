@@ -1,6 +1,8 @@
 import { FACTORS_BY_ID, MAX_ACTIVE_HABITS, WELLBEING_FACTORS } from '../data/wellbeingEvidence';
 import type {
   ActiveHabit,
+  AnalyticsDisplayMode,
+  ArchivedHabitInfo,
   AssessmentRecord,
   DailyCheckIn,
   DriveSyncMetadata,
@@ -132,6 +134,64 @@ function sanitizeCheckIns(raw: unknown): Record<string, DailyCheckIn> {
   return result;
 }
 
+function sanitizeAssessmentHistory(
+  raw: unknown,
+  currentAssessment: AssessmentRecord | null
+): AssessmentRecord[] | undefined {
+  const list: AssessmentRecord[] = [];
+  const seen = new Set<string>();
+
+  if (Array.isArray(raw)) {
+    for (const item of raw) {
+      const clean = sanitizeAssessment(item);
+      if (clean && !seen.has(clean.completedAt)) {
+        seen.add(clean.completedAt);
+        list.push(clean);
+      }
+    }
+  }
+
+  if (currentAssessment && !seen.has(currentAssessment.completedAt)) {
+    list.push(currentAssessment);
+  }
+
+  if (list.length === 0) return undefined;
+  return list.sort((a, b) => a.completedAt.localeCompare(b.completedAt));
+}
+
+function sanitizeHabitHistory(
+  raw: unknown,
+  activeHabits: ActiveHabit[]
+): Record<string, ArchivedHabitInfo> | undefined {
+  const map: Record<string, ArchivedHabitInfo> = {};
+
+  if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+    for (const [id, val] of Object.entries(raw as Record<string, unknown>)) {
+      if (!id.trim() || !val || typeof val !== 'object') continue;
+      const obj = val as Record<string, unknown>;
+      if (typeof obj.title === 'string' && obj.title.trim() && isValidFactorId(obj.factorId)) {
+        map[id.trim()] = {
+          title: obj.title.trim().slice(0, 140),
+          factorId: obj.factorId,
+        };
+      }
+    }
+  }
+
+  for (const h of activeHabits) {
+    map[h.id] = { title: h.title, factorId: h.factorId };
+  }
+
+  return Object.keys(map).length > 0 ? map : undefined;
+}
+
+function sanitizeAnalyticsMode(raw: unknown): AnalyticsDisplayMode | undefined {
+  if (raw === 'visual' || raw === 'standard' || raw === 'detailed') {
+    return raw;
+  }
+  return undefined;
+}
+
 export type ImportValidationResult =
   | { ok: true; state: WellbeingAppState }
   | { ok: false; error: string };
@@ -171,13 +231,16 @@ export function parseAndValidateBackupJson(jsonText: string): ImportValidationRe
   }
 
   const assessment = sanitizeAssessment(obj.assessment);
+  const assessmentHistory = sanitizeAssessmentHistory(obj.assessmentHistory, assessment);
   const activeHabits = sanitizeActiveHabits(obj.activeHabits);
+  const habitHistory = sanitizeHabitHistory(obj.habitHistory, activeHabits);
   const habitsUpdatedAt =
     typeof obj.habitsUpdatedAt === 'string' && obj.habitsUpdatedAt.trim()
       ? obj.habitsUpdatedAt
       : undefined;
   const checkIns = sanitizeCheckIns(obj.checkIns);
   const reminders = sanitizeReminderSettings(obj.reminders);
+  const analyticsDisplayMode = sanitizeAnalyticsMode(obj.analyticsDisplayMode);
   const onboardingCompleted =
     typeof obj.onboardingCompleted === 'boolean'
       ? obj.onboardingCompleted
@@ -188,10 +251,13 @@ export function parseAndValidateBackupJson(jsonText: string): ImportValidationRe
     state: {
       schemaVersion: 1,
       assessment,
+      ...(assessmentHistory ? { assessmentHistory } : {}),
       activeHabits,
+      ...(habitHistory ? { habitHistory } : {}),
       ...(habitsUpdatedAt ? { habitsUpdatedAt } : {}),
       checkIns,
       ...(reminders ? { reminders } : {}),
+      ...(analyticsDisplayMode ? { analyticsDisplayMode } : {}),
       onboardingCompleted,
     },
   };
@@ -202,10 +268,13 @@ export function serializeBackupJson(state: WellbeingAppState): string {
     schemaVersion: 1 as const,
     exportedAt: new Date().toISOString(),
     assessment: state.assessment,
+    ...(state.assessmentHistory ? { assessmentHistory: state.assessmentHistory } : {}),
     activeHabits: state.activeHabits,
+    ...(state.habitHistory ? { habitHistory: state.habitHistory } : {}),
     ...(state.habitsUpdatedAt ? { habitsUpdatedAt: state.habitsUpdatedAt } : {}),
     checkIns: state.checkIns,
     ...(state.reminders ? { reminders: state.reminders } : {}),
+    ...(state.analyticsDisplayMode ? { analyticsDisplayMode: state.analyticsDisplayMode } : {}),
     onboardingCompleted: state.onboardingCompleted,
   };
   return JSON.stringify(payload, null, 2);

@@ -28,23 +28,25 @@ function createMemoryStorage(): StorageAdapter {
 }
 
 function makeSampleState(): WellbeingAppState {
+  const assessment = {
+    completedAt: '2026-12-21T10:00:00.000Z',
+    scores: {
+      vincles_suport: 3,
+      interaccions_apats: 2,
+      son_reparador: 2,
+      activitat_fisica: 4,
+      alimentacio_mediterrania: 4,
+      gratitud_psicologia: 3,
+      sentit_aprenentatge: 4,
+      natura_espais_verds: 3,
+      us_conscient_xarxes: 3,
+    },
+  };
   return {
     schemaVersion: 1,
     onboardingCompleted: true,
-    assessment: {
-      completedAt: '2026-12-21T10:00:00.000Z',
-      scores: {
-        vincles_suport: 3,
-        interaccions_apats: 2,
-        son_reparador: 2,
-        activitat_fisica: 4,
-        alimentacio_mediterrania: 4,
-        gratitud_psicologia: 3,
-        sentit_aprenentatge: 4,
-        natura_espais_verds: 3,
-        us_conscient_xarxes: 3,
-      },
-    },
+    assessment,
+    assessmentHistory: [assessment],
     activeHabits: [
       {
         id: 'habit-1',
@@ -55,6 +57,12 @@ function makeSampleState(): WellbeingAppState {
         createdAt: '2026-12-21T10:05:00.000Z',
       },
     ],
+    habitHistory: {
+      'habit-1': {
+        factorId: 'son_reparador',
+        title: 'Deixar pantalles 20 minuts abans de dormir',
+      },
+    },
     habitsUpdatedAt: '2026-12-21T10:05:00.000Z',
     checkIns: {
       '2026-12-21': {

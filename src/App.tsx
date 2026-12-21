@@ -13,6 +13,7 @@ import { useGoogleDriveSync } from './hooks/useGoogleDriveSync';
 import { useReminders } from './hooks/useReminders';
 import type {
   ActiveHabit,
+  AnalyticsDisplayMode,
   AppTab,
   AssessmentRecord,
   DailyCheckIn,
@@ -60,13 +61,31 @@ export function App() {
     selectedHabits: ActiveHabit[]
   ) => {
     const now = new Date().toISOString();
-    setState((prev) => ({
-      ...prev,
-      assessment,
-      activeHabits: selectedHabits.slice(0, MAX_ACTIVE_HABITS),
-      habitsUpdatedAt: now,
-      onboardingCompleted: true,
-    }));
+    const trimmedHabits = selectedHabits.slice(0, MAX_ACTIVE_HABITS);
+    setState((prev) => {
+      const nextHistory = [...(prev.assessmentHistory ?? [])];
+      if (prev.assessment && !nextHistory.some((a) => a.completedAt === prev.assessment!.completedAt)) {
+        nextHistory.push(prev.assessment);
+      }
+      if (!nextHistory.some((a) => a.completedAt === assessment.completedAt)) {
+        nextHistory.push(assessment);
+      }
+
+      const nextHabitHistory = { ...(prev.habitHistory ?? {}) };
+      for (const h of [...prev.activeHabits, ...trimmedHabits]) {
+        nextHabitHistory[h.id] = { title: h.title, factorId: h.factorId };
+      }
+
+      return {
+        ...prev,
+        assessment,
+        assessmentHistory: nextHistory,
+        activeHabits: trimmedHabits,
+        habitHistory: nextHabitHistory,
+        habitsUpdatedAt: now,
+        onboardingCompleted: true,
+      };
+    });
     setIsRetakingAssessment(false);
     setActiveTab(selectedHabits.length > 0 ? 'avui' : 'pla');
   };
@@ -87,6 +106,10 @@ export function App() {
       return {
         ...prev,
         activeHabits: [...prev.activeHabits, habit],
+        habitHistory: {
+          ...(prev.habitHistory ?? {}),
+          [habit.id]: { title: habit.title, factorId: habit.factorId },
+        },
         habitsUpdatedAt: new Date().toISOString(),
       };
     });
@@ -96,22 +119,41 @@ export function App() {
     setState((prev) => ({
       ...prev,
       activeHabits: prev.activeHabits.map((h) => (h.id === updated.id ? updated : h)),
+      habitHistory: {
+        ...(prev.habitHistory ?? {}),
+        [updated.id]: { title: updated.title, factorId: updated.factorId },
+      },
       habitsUpdatedAt: new Date().toISOString(),
     }));
   };
 
   const handleRemoveHabit = (habitId: string) => {
-    setState((prev) => ({
-      ...prev,
-      activeHabits: prev.activeHabits.filter((h) => h.id !== habitId),
-      habitsUpdatedAt: new Date().toISOString(),
-    }));
+    setState((prev) => {
+      const removed = prev.activeHabits.find((h) => h.id === habitId);
+      const nextHabitHistory = { ...(prev.habitHistory ?? {}) };
+      if (removed) {
+        nextHabitHistory[removed.id] = { title: removed.title, factorId: removed.factorId };
+      }
+      return {
+        ...prev,
+        activeHabits: prev.activeHabits.filter((h) => h.id !== habitId),
+        habitHistory: nextHabitHistory,
+        habitsUpdatedAt: new Date().toISOString(),
+      };
+    });
   };
 
   const handleUpdateReminders = (nextReminders: ReminderSettings) => {
     setState((prev) => ({
       ...prev,
       reminders: nextReminders,
+    }));
+  };
+
+  const handleChangeAnalyticsMode = (mode: AnalyticsDisplayMode) => {
+    setState((prev) => ({
+      ...prev,
+      analyticsDisplayMode: mode,
     }));
   };
 
@@ -192,6 +234,10 @@ export function App() {
           <ProgressView
             checkIns={state.checkIns}
             activeHabits={state.activeHabits}
+            habitHistory={state.habitHistory}
+            assessmentHistory={state.assessmentHistory}
+            displayMode={state.analyticsDisplayMode ?? 'standard'}
+            onChangeDisplayMode={handleChangeAnalyticsMode}
             onGoToToday={() => setActiveTab('avui')}
           />
         )}

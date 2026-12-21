@@ -126,13 +126,23 @@ export interface ReminderSettings {
   updatedAt: string;
 }
 
+export type AnalyticsDisplayMode = 'visual' | 'standard' | 'detailed';
+
+export interface ArchivedHabitInfo {
+  title: string;
+  factorId: FactorId;
+}
+
 export interface WellbeingAppState {
   schemaVersion: 1;
   assessment: AssessmentRecord | null;
+  assessmentHistory?: AssessmentRecord[];
   activeHabits: ActiveHabit[];
+  habitHistory?: Record<string, ArchivedHabitInfo>;
   habitsUpdatedAt?: string;
   checkIns: Record<string, DailyCheckIn>;
   reminders?: ReminderSettings;
+  analyticsDisplayMode?: AnalyticsDisplayMode;
   onboardingCompleted: boolean;
 }
 

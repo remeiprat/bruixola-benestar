@@ -80,8 +80,10 @@ export function HelpModal({ isOpen, onClose }: HelpModalProps) {
                 dels darrers 7 dies per revisar-lo o completar-lo.
               </li>
               <li>
-                <strong className="text-[#1E2623]">Progrés sense culpa:</strong> Evolució de 7 i 30
-                dies sense ratxes punitives. Saltar-se dies no penalitza ni esborra res.
+                <strong className="text-[#1E2623]">Progrés sense culpa (3 horitzons):</strong>{' '}
+                Evolució de 7 i 30 dies sense ratxes punitives, i anàlisis progressives (primeres
+                setmanes, primers mesos i diversos mesos) amb 3 modes de lectura a escollir:{' '}
+                <em>Visual</em>, <em>Estàndard</em> o <em>Detall estadístic</em>.
               </li>
               <li>
                 <strong className="text-[#1E2623]">Evidència («Per què funciona?»):</strong> Resums

@@ -195,4 +195,33 @@ describe('mergeAppStates', () => {
     expect(merged.reminders?.daily.message).toBe('Remot més recent');
     expect(merged.reminders?.weekly.enabled).toBe(true);
   });
+
+  it('merges assessmentHistory chronologically and unions habitHistory archives', () => {
+    const local: WellbeingAppState = {
+      ...createInitialState(),
+      onboardingCompleted: true,
+      assessment: { completedAt: '2026-10-01T10:00:00.000Z', scores: makeScores(3) },
+      assessmentHistory: [{ completedAt: '2026-10-01T10:00:00.000Z', scores: makeScores(3) }],
+      habitHistory: {
+        h1: { title: 'Caminar 15 min', factorId: 'activitat_fisica' },
+      },
+    };
+
+    const remote: WellbeingAppState = {
+      ...createInitialState(),
+      onboardingCompleted: true,
+      assessment: { completedAt: '2026-12-01T10:00:00.000Z', scores: makeScores(4) },
+      assessmentHistory: [{ completedAt: '2026-12-01T10:00:00.000Z', scores: makeScores(4) }],
+      habitHistory: {
+        h2: { title: 'Dormir 7-8 h', factorId: 'son_reparador' },
+      },
+    };
+
+    const merged = mergeAppStates(local, remote);
+    expect(merged.assessmentHistory).toHaveLength(2);
+    expect(merged.assessmentHistory?.[0].completedAt).toBe('2026-10-01T10:00:00.000Z');
+    expect(merged.assessmentHistory?.[1].completedAt).toBe('2026-12-01T10:00:00.000Z');
+    expect(merged.habitHistory?.h1?.title).toBe('Caminar 15 min');
+    expect(merged.habitHistory?.h2?.title).toBe('Dormir 7-8 h');
+  });
 });

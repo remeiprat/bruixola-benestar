@@ -47,11 +47,13 @@ Cada dia que et vingui de gust:
 
 Si un dia te n’oblides, pots tocar qualsevol dels **darrers 7 dies** a la barra superior d’*Avui* per completar-lo o revisar-lo.
 
-### 4. Pestanya «Progrés» — Evolució sense culpa
-- Alterna entre **Setmana (7 dies)** i **Mes (30 dies)** per veure juntes la línia del teu benestar percebut i les barres dels hàbits completats.
-- Toca o passa el cursor sobre qualsevol dia del gràfic per veure’n el detall.
+### 4. Pestanya «Progrés» — Evolució sense culpa i anàlisis en 3 horitzons
+- Alterna entre **Setmana (7 dies)** i **Mes (30 dies)** i escull el **nivell de lectura** que prefereixis: **Visual** (frases planeres sense argot), **Estàndard** (mitjanes i diferències clares) o **Detall estadístic** (`n`, Spearman `ρ`, mediana, `IQR`, `SD` i pendent Theil-Sen).
+- Les anàlisis es desbloquegen progressivament sense soroll:
+  1. **Primeres setmanes:** línia base separada d’Ànim i Energia, adherència real de cada hàbit, efecte de les notes i contrast entre setmana i cap de setmana.
+  2. **Primers mesos:** tendència suavitzada a 7 dies, estabilitat emocional, associació per hàbit, efecte al dia següent (`t → t+1`), perfil `Dl–Dg` i radar comparatiu entre avaluacions.
+  3. **Diversos mesos:** evolució mensual amb banda central, resiliència (recuperació després de dies baixos), relació Ànim–Energia, efecte dosi (0–3 hàbits), impacte per pilars i temes recurrents locals de les teves notes (100% al navegador).
 - **Sense ratxes punitives:** saltar-se un dia o una setmana no reinicia cap comptador ni mostra missatges culpabilitzadors.
-- Quan tinguis prou registres (dies amb hàbits i dies de descans), veuràs una comparativa descriptiva del teu benestar mitjà, amb el recordatori científic que observar patrons ajuda a reflexionar però no prova causalitat directa.
 
 ### 5. Pestanya «Evidència» — Biblioteca «Per què funciona?»
 Consulta en qualsevol moment el resum científic de cada factor, la magnitud dels efectes, el grau de suport causal, els matisos i les fonts originals. A la subsecció **«Context estructural, magnituds i límits»** hi trobaràs per què factors com la feina, la renda, la desigualtat o la genètica també pesen molt i com llegir la ciència del benestar amb rigor.

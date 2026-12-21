@@ -1,4 +1,10 @@
-import type { ActiveHabit, DailyCheckIn, WellbeingAppState } from '../types/wellbeing';
+import type {
+  ActiveHabit,
+  ArchivedHabitInfo,
+  AssessmentRecord,
+  DailyCheckIn,
+  WellbeingAppState,
+} from '../types/wellbeing';
 
 function toTimestamp(iso?: string | null): number {
   if (!iso) return 0;
@@ -55,6 +61,21 @@ export function mergeAppStates(
         : local.assessment;
   }
 
+  // 2b. Merge assessmentHistory chronologically (deduplicated by completedAt)
+  const historyMap = new Map<string, AssessmentRecord>();
+  for (const item of local.assessmentHistory ?? []) {
+    historyMap.set(item.completedAt, item);
+  }
+  for (const item of remote.assessmentHistory ?? []) {
+    historyMap.set(item.completedAt, item);
+  }
+  if (local.assessment) historyMap.set(local.assessment.completedAt, local.assessment);
+  if (remote.assessment) historyMap.set(remote.assessment.completedAt, remote.assessment);
+  const assessmentHistory =
+    historyMap.size > 0
+      ? Array.from(historyMap.values()).sort((a, b) => a.completedAt.localeCompare(b.completedAt))
+      : undefined;
+
   // 3. Pick newest active habits list
   const localHabitsTs = inferHabitsTimestamp(local.activeHabits, local.habitsUpdatedAt);
   const remoteHabitsTs = inferHabitsTimestamp(remote.activeHabits, remote.habitsUpdatedAt);
@@ -74,6 +95,17 @@ export function mergeAppStates(
     habitsUpdatedAt = remote.habitsUpdatedAt;
   }
 
+  // 3b. Merge habitHistory archive (union of all known habits)
+  const habitHistoryMap: Record<string, ArchivedHabitInfo> = {
+    ...(remote.habitHistory ?? {}),
+    ...(local.habitHistory ?? {}),
+  };
+  for (const h of [...remote.activeHabits, ...local.activeHabits]) {
+    habitHistoryMap[h.id] = { title: h.title, factorId: h.factorId };
+  }
+  const habitHistory =
+    Object.keys(habitHistoryMap).length > 0 ? habitHistoryMap : undefined;
+
   // 4. Pick newest reminder settings
   let reminders = local.reminders;
   if (!local.reminders && remote.reminders) {
@@ -85,13 +117,18 @@ export function mergeAppStates(
         : local.reminders;
   }
 
+  const analyticsDisplayMode = local.analyticsDisplayMode ?? remote.analyticsDisplayMode;
+
   return {
     schemaVersion: 1,
     assessment,
+    ...(assessmentHistory ? { assessmentHistory } : {}),
     activeHabits,
+    ...(habitHistory ? { habitHistory } : {}),
     ...(habitsUpdatedAt ? { habitsUpdatedAt } : {}),
     checkIns: mergedCheckIns,
     ...(reminders ? { reminders } : {}),
+    ...(analyticsDisplayMode ? { analyticsDisplayMode } : {}),
     onboardingCompleted: local.onboardingCompleted || remote.onboardingCompleted,
   };
 }
@@ -110,6 +147,28 @@ function canonicalizeState(state: WellbeingAppState): string {
     };
   }
 
+  const mergedHabitHistoryForCanon: Record<string, { title: string; factorId: string }> = {};
+  for (const [k, v] of Object.entries(state.habitHistory ?? {})) {
+    mergedHabitHistoryForCanon[k] = { title: v.title, factorId: v.factorId };
+  }
+  for (const h of state.activeHabits) {
+    mergedHabitHistoryForCanon[h.id] = { title: h.title, factorId: h.factorId };
+  }
+  const sortedHabitHistory =
+    Object.keys(mergedHabitHistoryForCanon).length > 0
+      ? Object.fromEntries(
+          Object.entries(mergedHabitHistoryForCanon).sort(([k1], [k2]) => k1.localeCompare(k2))
+        )
+      : null;
+
+  const mergedAssessmentsForCanon = new Map<string, AssessmentRecord>();
+  for (const item of state.assessmentHistory ?? []) {
+    mergedAssessmentsForCanon.set(item.completedAt, item);
+  }
+  if (state.assessment) {
+    mergedAssessmentsForCanon.set(state.assessment.completedAt, state.assessment);
+  }
+
   return JSON.stringify({
     schemaVersion: state.schemaVersion,
     onboardingCompleted: state.onboardingCompleted,
@@ -121,6 +180,14 @@ function canonicalizeState(state: WellbeingAppState): string {
           ),
         }
       : null,
+    assessmentHistory: Array.from(mergedAssessmentsForCanon.values())
+      .sort((a, b) => a.completedAt.localeCompare(b.completedAt))
+      .map((item) => ({
+        completedAt: item.completedAt,
+        scores: Object.fromEntries(
+          Object.entries(item.scores).sort(([k1], [k2]) => k1.localeCompare(k2))
+        ),
+      })),
     activeHabits: state.activeHabits.map((h) => ({
       id: h.id,
       templateId: h.templateId ?? null,
@@ -129,6 +196,7 @@ function canonicalizeState(state: WellbeingAppState): string {
       cue: h.cue,
       createdAt: h.createdAt,
     })),
+    habitHistory: sortedHabitHistory,
     habitsUpdatedAt: state.habitsUpdatedAt ?? null,
     checkIns: sortedCheckIns,
     reminders: state.reminders
@@ -149,6 +217,7 @@ function canonicalizeState(state: WellbeingAppState): string {
           updatedAt: state.reminders.updatedAt,
         }
       : null,
+    analyticsDisplayMode: state.analyticsDisplayMode ?? null,
   });
 }
 
