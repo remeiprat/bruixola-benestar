@@ -2,6 +2,8 @@
 
 Aplicació web progressiva (PWA), responsiva i *mobile-first*, en català, dissenyada per ajudar a cuidar el benestar quotidià a partir d'evidència científica contrastada.
 
+**Web publicada (GitHub Pages):** https://remeiprat.github.io/bruixola-benestar/
+
 ## Característiques principals
 
 - **Avaluació inicial ràpida (< 2 min):** qüestionari d'1 a 5 sobre 9 factors modificables agrupats en 4 pilars (Relacions i comunitat, Cos i salut quotidiana, Ment i sentit, Entorn i hàbits digitals), amb gràfic de radar SVG i identificació de punts forts i les 2 àrees prioritàries.
