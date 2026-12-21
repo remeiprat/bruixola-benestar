@@ -2,7 +2,7 @@
 
 Aplicació web progressiva (PWA), responsiva i *mobile-first*, en català, dissenyada per ajudar a cuidar el benestar quotidià a partir d'evidència científica contrastada.
 
-**Web publicada (GitHub Pages):** https://remeiprat.github.io/bruixola-benestar/
+**Web publicada (GitHub Pages):** https://xarxadefavors.cat/bruixola-benestar/
 
 ## Característiques principals
 
