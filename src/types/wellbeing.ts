@@ -101,12 +101,38 @@ export interface DailyCheckIn {
   updatedAt: string;
 }
 
+export interface DailyReminderConfig {
+  enabled: boolean;
+  /** 0 = Diumenge ... 6 = Dissabte */
+  daysOfWeek: number[];
+  /** Format "HH:MM" (24h) */
+  time: string;
+  message: string;
+}
+
+export interface WeeklyReminderConfig {
+  enabled: boolean;
+  /** 0 = Diumenge ... 6 = Dissabte */
+  dayOfWeek: number;
+  /** Format "HH:MM" (24h) */
+  time: string;
+  message: string;
+}
+
+export interface ReminderSettings {
+  daily: DailyReminderConfig;
+  weekly: WeeklyReminderConfig;
+  browserNotificationsEnabled: boolean;
+  updatedAt: string;
+}
+
 export interface WellbeingAppState {
   schemaVersion: 1;
   assessment: AssessmentRecord | null;
   activeHabits: ActiveHabit[];
   habitsUpdatedAt?: string;
   checkIns: Record<string, DailyCheckIn>;
+  reminders?: ReminderSettings;
   onboardingCompleted: boolean;
 }
 

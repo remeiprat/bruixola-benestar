@@ -156,4 +156,43 @@ describe('mergeAppStates', () => {
     expect(merged.checkIns['2026-12-21'].note).toBe('Versió del vespre');
     expect(merged.checkIns['2026-12-21'].mood).toBe(5);
   });
+
+  it('merges reminder settings by newest updatedAt timestamp', () => {
+    const local: WellbeingAppState = {
+      ...createInitialState(),
+      onboardingCompleted: true,
+      reminders: {
+        daily: {
+          enabled: true,
+          daysOfWeek: [1, 2, 3, 4, 5],
+          time: '20:00',
+          message: 'Local antic',
+        },
+        weekly: { enabled: false, dayOfWeek: 0, time: '19:00', message: 'Setmanal' },
+        browserNotificationsEnabled: false,
+        updatedAt: '2026-12-20T10:00:00.000Z',
+      },
+    };
+
+    const remote: WellbeingAppState = {
+      ...createInitialState(),
+      onboardingCompleted: true,
+      reminders: {
+        daily: {
+          enabled: true,
+          daysOfWeek: [1, 3, 5],
+          time: '21:15',
+          message: 'Remot més recent',
+        },
+        weekly: { enabled: true, dayOfWeek: 0, time: '18:30', message: 'Revisió diumenge' },
+        browserNotificationsEnabled: true,
+        updatedAt: '2026-12-21T16:00:00.000Z',
+      },
+    };
+
+    const merged = mergeAppStates(local, remote);
+    expect(merged.reminders?.daily.time).toBe('21:15');
+    expect(merged.reminders?.daily.message).toBe('Remot més recent');
+    expect(merged.reminders?.weekly.enabled).toBe(true);
+  });
 });

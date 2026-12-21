@@ -56,6 +56,17 @@ Si un dia te n’oblides, pots tocar qualsevol dels **darrers 7 dies** a la barr
 ### 5. Pestanya «Evidència» — Biblioteca «Per què funciona?»
 Consulta en qualsevol moment el resum científic de cada factor, la magnitud dels efectes, el grau de suport causal, els matisos i les fonts originals. A la subsecció **«Context estructural, magnituds i límits»** hi trobaràs per què factors com la feina, la renda, la desigualtat o la genètica també pesen molt i com llegir la ciència del benestar amb rigor.
 
+### 6. Avisos i recordatoris regulars
+Des del botó **Avisos** a la pestanya *Avui* (o dins de **Dades i configuració**) pots activar dos recordatoris independents:
+- **Registre habitual:** tria els dies de la setmana, l’hora (ex. `20:30`) i un missatge suau opcional.
+- **Revisió setmanal del progrés:** tria un dia de la setmana i una hora per mirar *Progrés* i ajustar el *Pla* amb calma.
+
+Com que l’app no depèn de cap servidor extern, pots combinar:
+- **Calendari recurrent (recomanat per al mòbil):** prem **Afegir a Google Calendar** o **Descarregar `.ics`** (compatible amb iPhone, Android i Outlook) perquè el recordatori soni sempre, fins i tot amb l’app tancada, amb un enllaç directe a la web.
+- **Notificacions suaus del navegador:** s’activen opcionalment mentre l’app és oberta i **s’ometen automàticament** si ja has fet el registre del dia.
+
+Les preferències d’avisos es guarden a la teva còpia JSON i se sincronitzen amb Google Drive si el tens connectat.
+
 ---
 
 ## 4. Privacitat, ús en diversos dispositius i còpies de seguretat

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import {
   BatteryCharging,
+  Bell,
   BookOpen,
   Check,
   CheckCircle2,
@@ -8,7 +9,12 @@ import {
   Smile,
 } from 'lucide-react';
 import { FACTORS_BY_ID, PILLARS_BY_ID } from '../../data/wellbeingEvidence';
-import type { ActiveHabit, DailyCheckIn, FactorId } from '../../types/wellbeing';
+import type {
+  ActiveHabit,
+  DailyCheckIn,
+  FactorId,
+  ReminderSettings,
+} from '../../types/wellbeing';
 import {
   formatFullDateCa,
   formatShortDateCa,
@@ -16,13 +22,17 @@ import {
   getRecentDateKeys,
   toLocalDateKey,
 } from '../../utils/dates';
+import { DEFAULT_DAILY_REMINDER_MESSAGE } from '../../utils/reminders';
 
 interface TodayViewProps {
   activeHabits: ActiveHabit[];
   checkIns: Record<string, DailyCheckIn>;
+  reminders: ReminderSettings;
+  showDailyInAppReminder: boolean;
   onSaveCheckIn: (entry: DailyCheckIn) => void;
   onGoToPlan: () => void;
   onOpenEvidenceForFactor: (factorId: FactorId) => void;
+  onOpenReminders: () => void;
 }
 
 const MOOD_SCALE = [
@@ -44,9 +54,12 @@ const ENERGY_SCALE = [
 export function TodayView({
   activeHabits,
   checkIns,
+  reminders,
+  showDailyInAppReminder,
   onSaveCheckIn,
   onGoToPlan,
   onOpenEvidenceForFactor,
+  onOpenReminders,
 }: TodayViewProps) {
   const todayKey = toLocalDateKey();
   const recentDates = getRecentDateKeys(7);
@@ -95,22 +108,63 @@ export function TodayView({
   };
 
   const isToday = selectedDate === todayKey;
+  const hasAnyReminderActive = reminders.daily.enabled || reminders.weekly.enabled;
 
   return (
     <div className="space-y-6">
-      <header className="space-y-1">
-        <p className="text-xs font-semibold uppercase tracking-wider text-[#2A5C4F]">
-          Registre breu · menys d’1 minut
-        </p>
-        <h1 className="font-editorial text-2xl font-semibold capitalize text-[#1E2623] sm:text-3xl">
-          {isToday ? 'Com va el dia avui?' : formatFullDateCa(selectedDate)}
-        </h1>
-        <p className="text-sm text-[#4B5953]">
-          {isToday
-            ? `${formatFullDateCa(selectedDate)}. Anota com et sents i els petits passos fets, sense pressió.`
-            : 'Pots completar o revisar qualsevol dia recent al teu ritme.'}
-        </p>
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div className="space-y-1">
+          <p className="text-xs font-semibold uppercase tracking-wider text-[#2A5C4F]">
+            Registre breu · menys d’1 minut
+          </p>
+          <h1 className="font-editorial text-2xl font-semibold capitalize text-[#1E2623] sm:text-3xl">
+            {isToday ? 'Com va el dia avui?' : formatFullDateCa(selectedDate)}
+          </h1>
+          <p className="text-sm text-[#4B5953]">
+            {isToday
+              ? `${formatFullDateCa(selectedDate)}. Anota com et sents i els petits passos fets, sense pressió.`
+              : 'Pots completar o revisar qualsevol dia recent al teu ritme.'}
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={onOpenReminders}
+          className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition-colors ${
+            hasAnyReminderActive
+              ? 'border-[#C5DDD5] bg-[#E8F1EE] text-[#1E463B] hover:bg-[#D8E9E3]'
+              : 'border-[#DDD6C8] bg-white text-[#4B5953] hover:bg-[#F5F1E8] hover:text-[#1E2623]'
+          }`}
+        >
+          <Bell className="h-3.5 w-3.5 text-[#2A5C4F]" aria-hidden="true" />
+          <span>
+            {reminders.daily.enabled
+              ? `Avís ${reminders.daily.time}`
+              : reminders.weekly.enabled
+                ? `Avís setmanal`
+                : 'Avisos'}
+          </span>
+        </button>
       </header>
+
+      {isToday && showDailyInAppReminder && (
+        <aside
+          role="note"
+          className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#C5DDD5] bg-[#E8F1EE]/80 px-4 py-3 text-sm text-[#1E463B]"
+        >
+          <div className="flex items-center gap-2.5">
+            <Bell className="h-4 w-4 shrink-0 text-[#2A5C4F]" aria-hidden="true" />
+            <span>{reminders.daily.message.trim() || DEFAULT_DAILY_REMINDER_MESSAGE}</span>
+          </div>
+          <button
+            type="button"
+            onClick={onOpenReminders}
+            className="text-xs font-semibold text-[#2A5C4F] underline-offset-2 hover:underline"
+          >
+            Ajustar horari
+          </button>
+        </aside>
+      )}
 
       {/* Subtle 7-day selector */}
       <div

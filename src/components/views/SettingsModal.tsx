@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import {
   AlertTriangle,
+  Bell,
   CheckCircle2,
   Cloud,
   CloudOff,
@@ -14,16 +15,23 @@ import {
 } from 'lucide-react';
 import type { GoogleDriveSyncController } from '../../hooks/useGoogleDriveSync';
 import { DRIVE_FILE_NAME, DRIVE_FOLDER_NAME } from '../../services/googleDrive';
-import type { DriveSyncStatus, WellbeingAppState } from '../../types/wellbeing';
+import type {
+  DriveSyncStatus,
+  ReminderSettings,
+  WellbeingAppState,
+} from '../../types/wellbeing';
 import { toLocalDateKey } from '../../utils/dates';
+import { WEEKDAY_OPTIONS_CA } from '../../utils/reminders';
 import { parseAndValidateBackupJson, serializeBackupJson } from '../../utils/storage';
 import { DisclaimerBanner } from '../layout/DisclaimerBanner';
 
 interface SettingsModalProps {
   isOpen: boolean;
   state: WellbeingAppState;
+  reminders: ReminderSettings;
   driveSync: GoogleDriveSyncController;
   onClose: () => void;
+  onOpenReminders: () => void;
   onImportState: (nextState: WellbeingAppState) => void;
   onRetakeAssessment: () => void;
   onResetAllData: () => void;
@@ -87,8 +95,10 @@ function getStatusBadge(status: DriveSyncStatus): { label: string; className: st
 export function SettingsModal({
   isOpen,
   state,
+  reminders,
   driveSync,
   onClose,
+  onOpenReminders,
   onImportState,
   onRetakeAssessment,
   onResetAllData,
@@ -286,6 +296,64 @@ export function SettingsModal({
                 {driveSync.errorMessage}
               </p>
             )}
+          </div>
+
+          {/* Reminders summary card */}
+          <div className="space-y-3 rounded-2xl border border-[#E5DFD3] bg-white p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Bell className="h-4 w-4 text-[#2A5C4F]" aria-hidden="true" />
+                <h3 className="text-sm font-semibold text-[#1E2623]">
+                  Avisos i recordatoris
+                </h3>
+              </div>
+              <span
+                className={`inline-flex rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
+                  reminders.daily.enabled || reminders.weekly.enabled
+                    ? 'border-[#C5DDD5] bg-[#E8F1EE] text-[#1E463B]'
+                    : 'border-[#DCD5C7] bg-[#F2EEE6] text-[#4B5953]'
+                }`}
+              >
+                {reminders.daily.enabled || reminders.weekly.enabled ? 'Configurats' : 'Desactivats'}
+              </span>
+            </div>
+
+            <p className="text-xs leading-relaxed text-[#4B5953]">
+              {reminders.daily.enabled || reminders.weekly.enabled ? (
+                <>
+                  {reminders.daily.enabled && (
+                    <span>
+                      Registre habitual a les <strong>{reminders.daily.time}</strong>.{' '}
+                    </span>
+                  )}
+                  {reminders.weekly.enabled && (
+                    <span>
+                      Revisió setmanal:{' '}
+                      <strong>
+                        {WEEKDAY_OPTIONS_CA.find((w) => w.day === reminders.weekly.dayOfWeek)
+                          ?.label ?? 'Diumenge'}{' '}
+                        {reminders.weekly.time}
+                      </strong>
+                      .
+                    </span>
+                  )}
+                </>
+              ) : (
+                'Defineix avisos suaus pel registre diari i la revisió setmanal (calendari recurrent i notificacions del navegador).'
+              )}
+            </p>
+
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onOpenReminders();
+              }}
+              className="inline-flex items-center gap-2 rounded-xl border border-[#C5DDD5] bg-[#E8F1EE] px-4 py-2 text-xs font-semibold text-[#1E463B] hover:bg-[#D8E9E3]"
+            >
+              <Bell className="h-3.5 w-3.5" aria-hidden="true" />
+              Configurar avisos i calendari
+            </button>
           </div>
 
           {/* Local privacy explanation */}

@@ -1,4 +1,5 @@
 import {
+  Bell,
   BookOpen,
   Cloud,
   HelpCircle,
@@ -131,6 +132,23 @@ export function HelpModal({ isOpen, onClose }: HelpModalProps) {
                 dies diferents.
               </li>
             </ul>
+          </section>
+
+          {/* Reminders */}
+          <section className="space-y-2 rounded-2xl border border-[#E5DFD3] bg-white p-4">
+            <div className="flex items-center gap-2 text-sm font-semibold text-[#1E2623]">
+              <Bell className="h-4 w-4 text-[#2A5C4F]" aria-hidden="true" />
+              <h3>Avisos i recordatoris regulars</h3>
+            </div>
+            <p className="text-xs sm:text-sm text-[#3E4A45]">
+              Des del botó <strong>Avisos</strong> a la vista <em>Avui</em> (o dins de{' '}
+              <em>Dades i configuració</em>) pots definir dos recordatoris separats: un pel registre
+              habitual i un de setmanal per revisar el progrés. Com que l’app no té servidor propi,
+              pots afegir-los al teu <strong>calendari</strong> (Google Calendar o fitxer{' '}
+              <code>.ics</code> per a iPhone/Android, que sonen sempre encara que l’app estigui
+              tancada) i activar també les notificacions suaus del navegador (s’ometen si ja has fet
+              el registre avui).
+            </p>
           </section>
 
           {/* Privacy & Backups */}

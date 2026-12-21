@@ -74,12 +74,24 @@ export function mergeAppStates(
     habitsUpdatedAt = remote.habitsUpdatedAt;
   }
 
+  // 4. Pick newest reminder settings
+  let reminders = local.reminders;
+  if (!local.reminders && remote.reminders) {
+    reminders = remote.reminders;
+  } else if (local.reminders && remote.reminders) {
+    reminders =
+      toTimestamp(remote.reminders.updatedAt) > toTimestamp(local.reminders.updatedAt)
+        ? remote.reminders
+        : local.reminders;
+  }
+
   return {
     schemaVersion: 1,
     assessment,
     activeHabits,
     ...(habitsUpdatedAt ? { habitsUpdatedAt } : {}),
     checkIns: mergedCheckIns,
+    ...(reminders ? { reminders } : {}),
     onboardingCompleted: local.onboardingCompleted || remote.onboardingCompleted,
   };
 }
@@ -119,6 +131,24 @@ function canonicalizeState(state: WellbeingAppState): string {
     })),
     habitsUpdatedAt: state.habitsUpdatedAt ?? null,
     checkIns: sortedCheckIns,
+    reminders: state.reminders
+      ? {
+          daily: {
+            enabled: state.reminders.daily.enabled,
+            daysOfWeek: [...state.reminders.daily.daysOfWeek].sort((x, y) => x - y),
+            time: state.reminders.daily.time,
+            message: state.reminders.daily.message,
+          },
+          weekly: {
+            enabled: state.reminders.weekly.enabled,
+            dayOfWeek: state.reminders.weekly.dayOfWeek,
+            time: state.reminders.weekly.time,
+            message: state.reminders.weekly.message,
+          },
+          browserNotificationsEnabled: state.reminders.browserNotificationsEnabled,
+          updatedAt: state.reminders.updatedAt,
+        }
+      : null,
   });
 }
 

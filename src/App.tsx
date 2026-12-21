@@ -1,22 +1,26 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AppShell } from './components/layout/AppShell';
 import { OnboardingFlow } from './components/onboarding/OnboardingFlow';
 import { EvidenceView } from './components/views/EvidenceView';
 import { HelpModal } from './components/views/HelpModal';
 import { PlanView } from './components/views/PlanView';
 import { ProgressView } from './components/views/ProgressView';
+import { RemindersModal } from './components/views/RemindersModal';
 import { SettingsModal } from './components/views/SettingsModal';
 import { TodayView } from './components/views/TodayView';
 import { MAX_ACTIVE_HABITS } from './data/wellbeingEvidence';
 import { useGoogleDriveSync } from './hooks/useGoogleDriveSync';
+import { useReminders } from './hooks/useReminders';
 import type {
   ActiveHabit,
   AppTab,
   AssessmentRecord,
   DailyCheckIn,
   FactorId,
+  ReminderSettings,
   WellbeingAppState,
 } from './types/wellbeing';
+import { createDefaultReminderSettings } from './utils/reminders';
 import { clearState, createInitialState, loadState, saveState } from './utils/storage';
 
 export function App() {
@@ -25,7 +29,15 @@ export function App() {
   const [isRetakingAssessment, setIsRetakingAssessment] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [isHelpOpen, setIsHelpOpen] = useState(false);
+  const [isRemindersOpen, setIsRemindersOpen] = useState(false);
   const [highlightedFactorId, setHighlightedFactorId] = useState<FactorId | null>(null);
+
+  const effectiveReminders = useMemo(
+    () => state.reminders ?? createDefaultReminderSettings(),
+    [state.reminders]
+  );
+
+  const remindersController = useReminders(effectiveReminders, state.checkIns);
 
   useEffect(() => {
     saveState(state);
@@ -96,6 +108,13 @@ export function App() {
     }));
   };
 
+  const handleUpdateReminders = (nextReminders: ReminderSettings) => {
+    setState((prev) => ({
+      ...prev,
+      reminders: nextReminders,
+    }));
+  };
+
   const handleImportState = (nextState: WellbeingAppState) => {
     setState(nextState);
     setIsRetakingAssessment(false);
@@ -148,9 +167,12 @@ export function App() {
           <TodayView
             activeHabits={state.activeHabits}
             checkIns={state.checkIns}
+            reminders={effectiveReminders}
+            showDailyInAppReminder={remindersController.showDailyInAppReminder}
             onSaveCheckIn={handleSaveCheckIn}
             onGoToPlan={() => setActiveTab('pla')}
             onOpenEvidenceForFactor={openEvidenceForFactor}
+            onOpenReminders={() => setIsRemindersOpen(true)}
           />
         )}
 
@@ -187,11 +209,21 @@ export function App() {
       <SettingsModal
         isOpen={isSettingsOpen}
         state={state}
+        reminders={effectiveReminders}
         driveSync={driveSync}
         onClose={() => setIsSettingsOpen(false)}
+        onOpenReminders={() => setIsRemindersOpen(true)}
         onImportState={handleImportState}
         onRetakeAssessment={() => setIsRetakingAssessment(true)}
         onResetAllData={handleResetAllData}
+      />
+
+      <RemindersModal
+        isOpen={isRemindersOpen}
+        settings={effectiveReminders}
+        controller={remindersController}
+        onChange={handleUpdateReminders}
+        onClose={() => setIsRemindersOpen(false)}
       />
 
       <HelpModal isOpen={isHelpOpen} onClose={() => setIsHelpOpen(false)} />

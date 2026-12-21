@@ -7,6 +7,7 @@ import type {
   FactorId,
   WellbeingAppState,
 } from '../types/wellbeing';
+import { sanitizeReminderSettings } from './reminders';
 import { clampScore } from './scoring';
 
 export const STORAGE_KEY = 'bruixola_benestar_state_v1';
@@ -176,6 +177,7 @@ export function parseAndValidateBackupJson(jsonText: string): ImportValidationRe
       ? obj.habitsUpdatedAt
       : undefined;
   const checkIns = sanitizeCheckIns(obj.checkIns);
+  const reminders = sanitizeReminderSettings(obj.reminders);
   const onboardingCompleted =
     typeof obj.onboardingCompleted === 'boolean'
       ? obj.onboardingCompleted
@@ -189,6 +191,7 @@ export function parseAndValidateBackupJson(jsonText: string): ImportValidationRe
       activeHabits,
       ...(habitsUpdatedAt ? { habitsUpdatedAt } : {}),
       checkIns,
+      ...(reminders ? { reminders } : {}),
       onboardingCompleted,
     },
   };
@@ -202,6 +205,7 @@ export function serializeBackupJson(state: WellbeingAppState): string {
     activeHabits: state.activeHabits,
     ...(state.habitsUpdatedAt ? { habitsUpdatedAt: state.habitsUpdatedAt } : {}),
     checkIns: state.checkIns,
+    ...(state.reminders ? { reminders: state.reminders } : {}),
     onboardingCompleted: state.onboardingCompleted,
   };
   return JSON.stringify(payload, null, 2);
