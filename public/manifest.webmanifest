@@ -1,0 +1,25 @@
+{
+  "name": "Brúixola de Benestar",
+  "short_name": "Benestar",
+  "description": "Eina quotidiana i privada per cuidar el benestar a partir de l'evidència científica.",
+  "lang": "ca",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#FAF8F4",
+  "theme_color": "#2A5C4F",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/icons/icon-192.svg",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/icon-512.svg",
+      "sizes": "512x512",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
