@@ -2,14 +2,19 @@ import { useRef, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
+  Cloud,
+  CloudOff,
   Download,
+  ExternalLink,
   RefreshCw,
   ShieldCheck,
   Trash2,
   Upload,
   X,
 } from 'lucide-react';
-import type { WellbeingAppState } from '../../types/wellbeing';
+import type { GoogleDriveSyncController } from '../../hooks/useGoogleDriveSync';
+import { DRIVE_FILE_NAME, DRIVE_FOLDER_NAME } from '../../services/googleDrive';
+import type { DriveSyncStatus, WellbeingAppState } from '../../types/wellbeing';
 import { toLocalDateKey } from '../../utils/dates';
 import { parseAndValidateBackupJson, serializeBackupJson } from '../../utils/storage';
 import { DisclaimerBanner } from '../layout/DisclaimerBanner';
@@ -17,15 +22,72 @@ import { DisclaimerBanner } from '../layout/DisclaimerBanner';
 interface SettingsModalProps {
   isOpen: boolean;
   state: WellbeingAppState;
+  driveSync: GoogleDriveSyncController;
   onClose: () => void;
   onImportState: (nextState: WellbeingAppState) => void;
   onRetakeAssessment: () => void;
   onResetAllData: () => void;
 }
 
+function formatSyncTimestamp(iso: string | null): string {
+  if (!iso) return '';
+  try {
+    return new Intl.DateTimeFormat('ca-ES', {
+      day: 'numeric',
+      month: 'short',
+      hour: '2-digit',
+      minute: '2-digit',
+    }).format(new Date(iso));
+  } catch {
+    return iso;
+  }
+}
+
+function getStatusBadge(status: DriveSyncStatus): { label: string; className: string } {
+  switch (status) {
+    case 'synced':
+      return {
+        label: 'Sincronitzat',
+        className: 'border-[#C5DDD5] bg-[#E8F1EE] text-[#1E463B]',
+      };
+    case 'connecting':
+    case 'syncing':
+      return {
+        label: 'Sincronitzant...',
+        className: 'border-[#C5DDD5] bg-[#E8F1EE] text-[#1E463B]',
+      };
+    case 'needs-reconnect':
+      return {
+        label: 'Sessió caducada',
+        className: 'border-[#E6D5B3] bg-[#F7F0E2] text-[#694512]',
+      };
+    case 'offline':
+      return {
+        label: 'Sense connexió',
+        className: 'border-[#DCD5C7] bg-[#F2EEE6] text-[#4B5953]',
+      };
+    case 'error':
+      return {
+        label: 'Error de sincronització',
+        className: 'border-[#E8C9BD] bg-[#F9ECE7] text-[#7D3A22]',
+      };
+    case 'unconfigured':
+      return {
+        label: 'Pendent de configurar',
+        className: 'border-[#E6D5B3] bg-[#F7F0E2] text-[#694512]',
+      };
+    default:
+      return {
+        label: 'No connectat',
+        className: 'border-[#DCD5C7] bg-[#F2EEE6] text-[#4B5953]',
+      };
+  }
+}
+
 export function SettingsModal({
   isOpen,
   state,
+  driveSync,
   onClose,
   onImportState,
   onRetakeAssessment,
@@ -83,6 +145,8 @@ export function SettingsModal({
   };
 
   const totalCheckIns = Object.keys(state.checkIns).length;
+  const badge = getStatusBadge(driveSync.status);
+  const isBusy = driveSync.status === 'connecting' || driveSync.status === 'syncing';
 
   return (
     <div
@@ -101,10 +165,10 @@ export function SettingsModal({
               id="settings-modal-title"
               className="font-editorial text-xl font-semibold text-[#1E2623]"
             >
-              Privacitat, dades i avisos
+              Privacitat, dades i sincronització
             </h2>
             <p className="text-xs text-[#4B5953]">
-              {state.activeHabits.length} hàbits actius · {totalCheckIns} registres diaris locals
+              {state.activeHabits.length} hàbits actius · {totalCheckIns} registres diaris
             </p>
           </div>
           <button
@@ -118,21 +182,129 @@ export function SettingsModal({
         </div>
 
         <div className="mt-5 space-y-5">
-          {/* Privacy explanation */}
+          {/* Google Drive optional sync card */}
+          <div className="space-y-3 rounded-2xl border border-[#DCE6E1] bg-white p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Cloud className="h-4 w-4 text-[#2A5C4F]" aria-hidden="true" />
+                <h3 className="text-sm font-semibold text-[#1E2623]">
+                  Sincronització amb Google Drive
+                </h3>
+              </div>
+              <span
+                className={`inline-flex rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${badge.className}`}
+              >
+                {badge.label}
+              </span>
+            </div>
+
+            <p className="text-xs leading-relaxed text-[#4B5953]">
+              Guarda i combina automàticament els teus registres entre mòbil i ordinador (fusió
+              intel·ligent per dia) al fitxer visible{' '}
+              <strong className="text-[#1E2623]">
+                El meu Drive → {DRIVE_FOLDER_NAME}/{DRIVE_FILE_NAME}
+              </strong>
+              . L’app només té permís sobre aquest fitxer propi.
+            </p>
+
+            {driveSync.metadata.lastSyncedAt && (
+              <p className="text-xs text-[#2A5C4F]">
+                Última sincronització: {formatSyncTimestamp(driveSync.metadata.lastSyncedAt)}
+              </p>
+            )}
+
+            {!driveSync.isConfigured ? (
+              <p className="rounded-xl border border-[#E6D5B3] bg-[#F7F0E2] px-3 py-2 text-xs leading-relaxed text-[#694512]">
+                Per activar Google Drive en aquest desplegament, cal definir la variable{' '}
+                <code>VITE_GOOGLE_CLIENT_ID</code> (vegeu <code>CONFIGURACIO_GOOGLE_DRIVE.md</code>
+                ). Mentrestant, l’app funciona al 100% en local amb còpia JSON.
+              </p>
+            ) : !driveSync.metadata.enabled ? (
+              <button
+                type="button"
+                disabled={isBusy}
+                onClick={() => {
+                  void driveSync.connect();
+                }}
+                className="inline-flex items-center gap-2 rounded-xl bg-[#2A5C4F] px-4 py-2 text-xs font-semibold text-white hover:bg-[#214A3F] disabled:opacity-60"
+              >
+                {isBusy ? (
+                  <RefreshCw className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                ) : (
+                  <Cloud className="h-3.5 w-3.5" aria-hidden="true" />
+                )}
+                {isBusy ? 'Connectant...' : 'Connectar amb Google Drive'}
+              </button>
+            ) : (
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  disabled={isBusy}
+                  onClick={() => {
+                    void driveSync.syncNow();
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#2A5C4F] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#214A3F] disabled:opacity-60"
+                >
+                  <RefreshCw
+                    className={`h-3.5 w-3.5 ${isBusy ? 'animate-spin' : ''}`}
+                    aria-hidden="true"
+                  />
+                  {driveSync.status === 'needs-reconnect'
+                    ? 'Reconnectar i sincronitzar'
+                    : 'Sincronitza ara'}
+                </button>
+
+                {driveSync.metadata.webViewLink && (
+                  <a
+                    href={driveSync.metadata.webViewLink}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-[#DDD6C8] bg-white px-3.5 py-2 text-xs font-semibold text-[#1E2623] hover:bg-[#F5F1E8]"
+                  >
+                    Obrir a Drive
+                    <ExternalLink className="h-3.5 w-3.5 text-[#2A5C4F]" aria-hidden="true" />
+                  </a>
+                )}
+
+                <button
+                  type="button"
+                  onClick={driveSync.disconnect}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#E8C9BD] bg-[#F9ECE7] px-3.5 py-2 text-xs font-semibold text-[#7D3A22] hover:bg-[#F3DDD5]"
+                >
+                  <CloudOff className="h-3.5 w-3.5" aria-hidden="true" />
+                  Desconnectar
+                </button>
+              </div>
+            )}
+
+            {driveSync.errorMessage && (
+              <p
+                role="alert"
+                className="flex items-center gap-2 rounded-xl bg-[#F9ECE7] px-3 py-2 text-xs font-medium text-[#7D3A22]"
+              >
+                <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                {driveSync.errorMessage}
+              </p>
+            )}
+          </div>
+
+          {/* Local privacy explanation */}
           <div className="flex items-start gap-3 rounded-2xl border border-[#C5DDD5] bg-[#E8F1EE] p-4 text-sm text-[#1E3F35]">
             <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-[#2A5C4F]" aria-hidden="true" />
             <p className="leading-relaxed">
-              Totes les dades es guarden exclusivament al teu navegador (<code>localStorage</code>).
-              No hi ha comptes, ni servidors externs, ni analítiques.
+              Les dades es guarden sempre primer al teu navegador (<code>localStorage</code>). No
+              hi ha servidors propis ni analítiques externes.
             </p>
           </div>
 
           {/* Export / Import JSON */}
           <div className="space-y-3 rounded-2xl border border-[#E5DFD3] bg-white p-4">
-            <h3 className="text-sm font-semibold text-[#1E2623]">Còpia de seguretat (JSON)</h3>
+            <h3 className="text-sm font-semibold text-[#1E2623]">
+              Còpia de seguretat manual (JSON)
+            </h3>
             <p className="text-xs leading-relaxed text-[#4B5953]">
-              Exporta un fitxer JSON per guardar els teus registres o traslladar-los a un altre
-              dispositiu.
+              Exporta un fitxer JSON per guardar els teus registres fora del navegador o importar
+              una còpia existent.
             </p>
 
             <div className="flex flex-wrap gap-2.5">
@@ -183,7 +355,7 @@ export function SettingsModal({
 
           {/* Retake assessment & Reset */}
           <div className="space-y-3 rounded-2xl border border-[#E5DFD3] bg-white p-4">
-            <h3 className="text-sm font-semibold text-[#1E2623]">Accions del compte local</h3>
+            <h3 className="text-sm font-semibold text-[#1E2623]">Accions locals</h3>
             <div className="flex flex-wrap gap-2.5">
               <button
                 type="button"
@@ -209,7 +381,7 @@ export function SettingsModal({
               ) : (
                 <div className="flex flex-wrap items-center gap-2 rounded-xl border border-[#E8C9BD] bg-[#F9ECE7] p-2.5 text-xs">
                   <span className="font-medium text-[#7D3A22]">
-                    Segur? S’esborraran registres i hàbits locals.
+                    Segur? S’esborraran registres i hàbits locals d’aquest dispositiu.
                   </span>
                   <button
                     type="button"

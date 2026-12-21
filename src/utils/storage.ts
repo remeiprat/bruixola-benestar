@@ -3,12 +3,14 @@ import type {
   ActiveHabit,
   AssessmentRecord,
   DailyCheckIn,
+  DriveSyncMetadata,
   FactorId,
   WellbeingAppState,
 } from '../types/wellbeing';
 import { clampScore } from './scoring';
 
 export const STORAGE_KEY = 'bruixola_benestar_state_v1';
+export const DRIVE_META_STORAGE_KEY = 'bruixola_benestar_drive_meta_v1';
 
 export interface StorageAdapter {
   getItem(key: string): string | null;
@@ -169,6 +171,10 @@ export function parseAndValidateBackupJson(jsonText: string): ImportValidationRe
 
   const assessment = sanitizeAssessment(obj.assessment);
   const activeHabits = sanitizeActiveHabits(obj.activeHabits);
+  const habitsUpdatedAt =
+    typeof obj.habitsUpdatedAt === 'string' && obj.habitsUpdatedAt.trim()
+      ? obj.habitsUpdatedAt
+      : undefined;
   const checkIns = sanitizeCheckIns(obj.checkIns);
   const onboardingCompleted =
     typeof obj.onboardingCompleted === 'boolean'
@@ -181,6 +187,7 @@ export function parseAndValidateBackupJson(jsonText: string): ImportValidationRe
       schemaVersion: 1,
       assessment,
       activeHabits,
+      ...(habitsUpdatedAt ? { habitsUpdatedAt } : {}),
       checkIns,
       onboardingCompleted,
     },
@@ -193,10 +200,60 @@ export function serializeBackupJson(state: WellbeingAppState): string {
     exportedAt: new Date().toISOString(),
     assessment: state.assessment,
     activeHabits: state.activeHabits,
+    ...(state.habitsUpdatedAt ? { habitsUpdatedAt: state.habitsUpdatedAt } : {}),
     checkIns: state.checkIns,
     onboardingCompleted: state.onboardingCompleted,
   };
   return JSON.stringify(payload, null, 2);
+}
+
+export function createInitialDriveMetadata(): DriveSyncMetadata {
+  return {
+    enabled: false,
+    fileId: null,
+    webViewLink: null,
+    lastSyncedAt: null,
+  };
+}
+
+export function loadDriveMetadata(
+  adapter: StorageAdapter | null = getDefaultStorage()
+): DriveSyncMetadata {
+  if (!adapter) return createInitialDriveMetadata();
+  try {
+    const raw = adapter.getItem(DRIVE_META_STORAGE_KEY);
+    if (!raw) return createInitialDriveMetadata();
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    return {
+      enabled: Boolean(parsed.enabled),
+      fileId: typeof parsed.fileId === 'string' ? parsed.fileId : null,
+      webViewLink: typeof parsed.webViewLink === 'string' ? parsed.webViewLink : null,
+      lastSyncedAt: typeof parsed.lastSyncedAt === 'string' ? parsed.lastSyncedAt : null,
+    };
+  } catch {
+    return createInitialDriveMetadata();
+  }
+}
+
+export function saveDriveMetadata(
+  meta: DriveSyncMetadata,
+  adapter: StorageAdapter | null = getDefaultStorage()
+): void {
+  if (!adapter) return;
+  try {
+    adapter.setItem(DRIVE_META_STORAGE_KEY, JSON.stringify(meta));
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export function clearDriveMetadata(adapter: StorageAdapter | null = getDefaultStorage()): void {
+  if (!adapter) return;
+  try {
+    adapter.removeItem(DRIVE_META_STORAGE_KEY);
+  } catch {
+    // Ignore storage errors
+  }
 }
 
 export function loadState(adapter: StorageAdapter | null = getDefaultStorage()): WellbeingAppState {

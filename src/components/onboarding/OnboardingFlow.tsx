@@ -3,7 +3,10 @@ import {
   ArrowLeft,
   ArrowRight,
   Check,
+  Cloud,
   Compass,
+  HelpCircle,
+  RefreshCw,
   Sparkles,
   Target,
 } from 'lucide-react';
@@ -13,6 +16,7 @@ import {
   WELLBEING_FACTORS,
   WELLBEING_PILLARS,
 } from '../../data/wellbeingEvidence';
+import type { GoogleDriveSyncController } from '../../hooks/useGoogleDriveSync';
 import type {
   ActiveHabit,
   AssessmentRecord,
@@ -27,6 +31,8 @@ interface OnboardingFlowProps {
   initialScores?: Record<FactorId, number>;
   existingHabits?: ActiveHabit[];
   isRetake?: boolean;
+  driveSync: GoogleDriveSyncController;
+  onOpenHelp: () => void;
   onCancelRetake?: () => void;
   onComplete: (assessment: AssessmentRecord, selectedHabits: ActiveHabit[]) => void;
 }
@@ -50,6 +56,8 @@ export function OnboardingFlow({
   initialScores,
   existingHabits = [],
   isRetake = false,
+  driveSync,
+  onOpenHelp,
   onCancelRetake,
   onComplete,
 }: OnboardingFlowProps) {
@@ -130,15 +138,26 @@ export function OnboardingFlow({
             </div>
           </div>
 
-          {isRetake && onCancelRetake && (
+          <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={onCancelRetake}
-              className="rounded-xl border border-[#DDD6C8] bg-white px-3 py-1.5 text-sm font-medium text-[#4B5953] hover:bg-[#F5F1E8]"
+              onClick={onOpenHelp}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#DDD6C8] bg-white px-3 py-1.5 text-xs font-medium text-[#4B5953] hover:bg-[#F5F1E8]"
             >
-              Cancel·lar
+              <HelpCircle className="h-3.5 w-3.5 text-[#2A5C4F]" aria-hidden="true" />
+              Guia d’ús
             </button>
-          )}
+
+            {isRetake && onCancelRetake && (
+              <button
+                type="button"
+                onClick={onCancelRetake}
+                className="rounded-xl border border-[#DDD6C8] bg-white px-3 py-1.5 text-sm font-medium text-[#4B5953] hover:bg-[#F5F1E8]"
+              >
+                Cancel·lar
+              </button>
+            )}
+          </div>
         </div>
 
         {/* STEP 1: WELCOME */}
@@ -191,8 +210,59 @@ export function OnboardingFlow({
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </button>
               <p className="text-xs text-[#5B6963]">
-                9 preguntes curtes · sense registre ni compte
+                9 preguntes curtes · sense registre obligatori
               </p>
+            </div>
+
+            {/* Optional Google Drive restore / sync card on welcome screen */}
+            <div className="rounded-2xl border border-[#DCE6E1] bg-[#F4F8F6] p-4">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex items-start gap-2.5">
+                  <Cloud className="mt-0.5 h-4 w-4 shrink-0 text-[#2A5C4F]" aria-hidden="true" />
+                  <div className="space-y-0.5">
+                    <p className="text-sm font-semibold text-[#1E2623]">
+                      Ja tens dades a Google Drive o vols sincronitzar mòbil i ordinador?
+                    </p>
+                    <p className="text-xs leading-relaxed text-[#4B5953]">
+                      {driveSync.isConfigured
+                        ? 'Connecta el teu Google Drive de forma opcional per recuperar el teu progrés o guardar una còpia automàtica a «El meu Drive».'
+                        : 'La sincronització opcional amb Google Drive s’activarà quan es configuri el Client ID de Google Cloud. Mentrestant pots fer servir l’app 100% en local.'}
+                    </p>
+                  </div>
+                </div>
+
+                {driveSync.isConfigured && (
+                  <button
+                    type="button"
+                    disabled={driveSync.status === 'connecting' || driveSync.status === 'syncing'}
+                    onClick={() => {
+                      void driveSync.connect();
+                    }}
+                    className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl border border-[#2A5C4F] bg-white px-4 py-2 text-xs font-semibold text-[#1E463B] transition-colors hover:bg-[#E8F1EE] disabled:opacity-60"
+                  >
+                    {driveSync.status === 'connecting' || driveSync.status === 'syncing' ? (
+                      <>
+                        <RefreshCw className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                        Connectant...
+                      </>
+                    ) : (
+                      <>
+                        <Cloud className="h-3.5 w-3.5" aria-hidden="true" />
+                        Connectar Google Drive
+                      </>
+                    )}
+                  </button>
+                )}
+              </div>
+
+              {driveSync.errorMessage && (
+                <p
+                  role="alert"
+                  className="mt-2.5 rounded-xl bg-[#F9ECE7] px-3 py-2 text-xs font-medium text-[#7D3A22]"
+                >
+                  {driveSync.errorMessage}
+                </p>
+              )}
             </div>
           </section>
         )}

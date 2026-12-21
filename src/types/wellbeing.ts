@@ -105,8 +105,26 @@ export interface WellbeingAppState {
   schemaVersion: 1;
   assessment: AssessmentRecord | null;
   activeHabits: ActiveHabit[];
+  habitsUpdatedAt?: string;
   checkIns: Record<string, DailyCheckIn>;
   onboardingCompleted: boolean;
+}
+
+export type DriveSyncStatus =
+  | 'unconfigured'
+  | 'disconnected'
+  | 'connecting'
+  | 'syncing'
+  | 'synced'
+  | 'offline'
+  | 'needs-reconnect'
+  | 'error';
+
+export interface DriveSyncMetadata {
+  enabled: boolean;
+  fileId: string | null;
+  webViewLink: string | null;
+  lastSyncedAt: string | null;
 }
 
 export type AppTab = 'avui' | 'pla' | 'progres' | 'evidencia';

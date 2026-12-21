@@ -11,7 +11,7 @@ Aplicació web progressiva (PWA), responsiva i *mobile-first*, en català, disse
 - **Registre diari breu (< 1 min):** estat d'ànim, energia, marcatge d'hàbits i nota opcional de reflexió o gratitud.
 - **Progrés sense culpa:** evolució de 7 i 30 dies que mostra benestar percebut i hàbits fets sense ratxes punitives.
 - **Biblioteca d'evidència (*«Per què funciona?»*):** fitxes amb magnituds, grau de suport causal, matisos, cites i bloc de determinants estructurals i límits metodològics.
-- **100% privat i local:** dades guardades exclusivament a `localStorage` sense comptes ni analítiques, amb exportació i importació en JSON.
+- **Privacitat local + sincronització opcional amb Google Drive:** dades desades sempre primer a `localStorage` sense compte obligatori, amb exportació/importació JSON manual i sincronització opcional al fitxer visible `El meu Drive/Brúixola de Benestar/bruixola-benestar-dades.json` (`drive.file`) amb fusió intel·ligent per dia. Vegeu [CONFIGURACIO_GOOGLE_DRIVE.md](./CONFIGURACIO_GOOGLE_DRIVE.md) i [INSTRUCCIONS_US.md](./INSTRUCCIONS_US.md).
 
 > **Avís:** Aquesta aplicació és una eina de suport als hàbits quotidians basada en evidència científica general i no substitueix professionals de la salut física o mental ni ofereix diagnòstics.
 

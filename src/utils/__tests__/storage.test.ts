@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { WellbeingAppState } from '../../types/wellbeing';
 import {
+  clearDriveMetadata,
   clearState,
+  createInitialDriveMetadata,
   createInitialState,
+  loadDriveMetadata,
   loadState,
   parseAndValidateBackupJson,
+  saveDriveMetadata,
   saveState,
   serializeBackupJson,
   type StorageAdapter,
@@ -51,6 +55,7 @@ function makeSampleState(): WellbeingAppState {
         createdAt: '2026-12-21T10:05:00.000Z',
       },
     ],
+    habitsUpdatedAt: '2026-12-21T10:05:00.000Z',
     checkIns: {
       '2026-12-21': {
         date: '2026-12-21',
@@ -119,5 +124,22 @@ describe('local storage and JSON backup import/export', () => {
         })
       ).ok
     ).toBe(false);
+  });
+
+  it('saves, loads, and clears Google Drive sync metadata cleanly', () => {
+    const storage = createMemoryStorage();
+    expect(loadDriveMetadata(storage)).toEqual(createInitialDriveMetadata());
+
+    const meta = {
+      enabled: true,
+      fileId: 'drive-file-123',
+      webViewLink: 'https://drive.google.com/file/d/drive-file-123/view',
+      lastSyncedAt: '2026-12-21T15:00:00.000Z',
+    };
+    saveDriveMetadata(meta, storage);
+    expect(loadDriveMetadata(storage)).toEqual(meta);
+
+    clearDriveMetadata(storage);
+    expect(loadDriveMetadata(storage)).toEqual(createInitialDriveMetadata());
   });
 });

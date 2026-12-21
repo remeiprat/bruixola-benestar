@@ -1,12 +1,14 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { AppShell } from './components/layout/AppShell';
 import { OnboardingFlow } from './components/onboarding/OnboardingFlow';
 import { EvidenceView } from './components/views/EvidenceView';
+import { HelpModal } from './components/views/HelpModal';
 import { PlanView } from './components/views/PlanView';
 import { ProgressView } from './components/views/ProgressView';
 import { SettingsModal } from './components/views/SettingsModal';
 import { TodayView } from './components/views/TodayView';
 import { MAX_ACTIVE_HABITS } from './data/wellbeingEvidence';
+import { useGoogleDriveSync } from './hooks/useGoogleDriveSync';
 import type {
   ActiveHabit,
   AppTab,
@@ -22,20 +24,35 @@ export function App() {
   const [activeTab, setActiveTab] = useState<AppTab>('avui');
   const [isRetakingAssessment, setIsRetakingAssessment] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [isHelpOpen, setIsHelpOpen] = useState(false);
   const [highlightedFactorId, setHighlightedFactorId] = useState<FactorId | null>(null);
 
   useEffect(() => {
     saveState(state);
   }, [state]);
 
+  const handleApplyRemoteState = useCallback((merged: WellbeingAppState) => {
+    setState(merged);
+    if (merged.onboardingCompleted) {
+      setIsRetakingAssessment(false);
+    }
+  }, []);
+
+  const driveSync = useGoogleDriveSync({
+    state,
+    onApplyRemoteState: handleApplyRemoteState,
+  });
+
   const handleCompleteOnboarding = (
     assessment: AssessmentRecord,
     selectedHabits: ActiveHabit[]
   ) => {
+    const now = new Date().toISOString();
     setState((prev) => ({
       ...prev,
       assessment,
       activeHabits: selectedHabits.slice(0, MAX_ACTIVE_HABITS),
+      habitsUpdatedAt: now,
       onboardingCompleted: true,
     }));
     setIsRetakingAssessment(false);
@@ -58,6 +75,7 @@ export function App() {
       return {
         ...prev,
         activeHabits: [...prev.activeHabits, habit],
+        habitsUpdatedAt: new Date().toISOString(),
       };
     });
   };
@@ -66,6 +84,7 @@ export function App() {
     setState((prev) => ({
       ...prev,
       activeHabits: prev.activeHabits.map((h) => (h.id === updated.id ? updated : h)),
+      habitsUpdatedAt: new Date().toISOString(),
     }));
   };
 
@@ -73,6 +92,7 @@ export function App() {
     setState((prev) => ({
       ...prev,
       activeHabits: prev.activeHabits.filter((h) => h.id !== habitId),
+      habitsUpdatedAt: new Date().toISOString(),
     }));
   };
 
@@ -82,6 +102,7 @@ export function App() {
   };
 
   const handleResetAllData = () => {
+    driveSync.disconnect();
     clearState();
     setState(createInitialState());
     setActiveTab('avui');
@@ -95,13 +116,18 @@ export function App() {
 
   if (!state.onboardingCompleted || isRetakingAssessment) {
     return (
-      <OnboardingFlow
-        initialScores={state.assessment?.scores}
-        existingHabits={state.activeHabits}
-        isRetake={isRetakingAssessment}
-        onCancelRetake={() => setIsRetakingAssessment(false)}
-        onComplete={handleCompleteOnboarding}
-      />
+      <>
+        <OnboardingFlow
+          initialScores={state.assessment?.scores}
+          existingHabits={state.activeHabits}
+          isRetake={isRetakingAssessment}
+          driveSync={driveSync}
+          onOpenHelp={() => setIsHelpOpen(true)}
+          onCancelRetake={() => setIsRetakingAssessment(false)}
+          onComplete={handleCompleteOnboarding}
+        />
+        <HelpModal isOpen={isHelpOpen} onClose={() => setIsHelpOpen(false)} />
+      </>
     );
   }
 
@@ -114,7 +140,9 @@ export function App() {
           setActiveTab(tab);
         }}
         onOpenSettings={() => setIsSettingsOpen(true)}
+        onOpenHelp={() => setIsHelpOpen(true)}
         activeHabitsCount={state.activeHabits.length}
+        driveStatus={driveSync.status}
       >
         {activeTab === 'avui' && (
           <TodayView
@@ -159,11 +187,14 @@ export function App() {
       <SettingsModal
         isOpen={isSettingsOpen}
         state={state}
+        driveSync={driveSync}
         onClose={() => setIsSettingsOpen(false)}
         onImportState={handleImportState}
         onRetakeAssessment={() => setIsRetakingAssessment(true)}
         onResetAllData={handleResetAllData}
       />
+
+      <HelpModal isOpen={isHelpOpen} onClose={() => setIsHelpOpen(false)} />
     </>
   );
 }
