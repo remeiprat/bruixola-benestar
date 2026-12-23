@@ -75,9 +75,10 @@ export function HelpModal({ isOpen, onClose }: HelpModalProps) {
                 crear-ne de propis o canviar-los sempre que vulguis.
               </li>
               <li>
-                <strong className="text-[#1E2623]">Avui (&lt; 1 min):</strong> Marca ànim, energia,
-                hàbits fets i, si vols, una línia de reflexió o gratitud. També pots tocar qualsevol
-                dels darrers 7 dies per revisar-lo o completar-lo.
+                <strong className="text-[#1E2623]">Avui (registre complet d’un sol toc):</strong>{' '}
+                Marca ànim, energia i, opcionalment, estrès, sentit del dia, son (hores i qualitat),
+                grau de companyia i soledat, les activitats realitzades (llista personalitzable),
+                minuts de natura, ús passiu de xarxes, context extern, hàbits i una nota breu.
               </li>
               <li>
                 <strong className="text-[#1E2623]">Progrés sense culpa (3 horitzons):</strong>{' '}

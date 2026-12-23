@@ -164,4 +164,53 @@ describe('3-horizon progressive analytics', () => {
     expect(words).not.toContain('amb');
     expect(words).not.toContain('molt');
   });
+
+  it('computes weekly 120-min nature sum, sleep, company/loneliness, social media, and daily activities analytics', () => {
+    const checkIns: Record<string, DailyCheckIn> = {};
+    const refDate = new Date(2026, 11, 21, 12, 0, 0); // 2026-12-21
+    for (let i = 0; i < 24; i++) {
+      const date = makeDateKey(2026, 10, 28, i); // Nov 28 -> Dec 21 (24 days)
+      const goodDay = i % 2 === 0;
+      checkIns[date] = {
+        date,
+        mood: goodDay ? 5 : 2,
+        energy: goodDay ? 5 : 2,
+        stress: goodDay ? 1 : 4,
+        meaning: goodDay ? 5 : 2,
+        sleepDuration: goodDay ? '7_8' : 'lt6',
+        sleepQuality: goodDay ? 5 : 2,
+        companyLevel: goodDay ? 4 : 1,
+        feltLonely: !goodDay,
+        activityIds: goodDay ? ['act-passejar', 'ciutat-quedades-amics'] : ['casa-ordinador'],
+        natureMinutes: i >= 17 ? 30 : 15, // last 7 days: 7 * 30 = 210 >= 120
+        socialMediaUsage: goodDay ? 'lt1h' : 'gt2h',
+        contextTags: goodDay ? ['descans_festiu'] : ['feina_intensa'],
+        completedHabitIds: [],
+        note: '',
+        updatedAt: `${date}T20:00:00Z`,
+      };
+    }
+
+    const h1 = computeHorizon1Insights(checkIns, habits, refDate);
+    expect(h1.stressBaseline?.mean).toBe(2.5);
+    expect(h1.meaningBaseline?.mean).toBe(3.5);
+    expect(h1.weeklyNatureSummary?.totalMinutes).toBe(210);
+    expect(h1.weeklyNatureSummary?.reachedTarget).toBe(true);
+
+    const h2 = computeHorizon2Insights(checkIns, habits);
+    expect(h2.sleepInsights?.optimalSleepEnergyAvg).toBe(5);
+    expect(h2.sleepInsights?.shortSleepEnergyAvg).toBe(2);
+    expect(h2.sleepInsights?.qualityEnergyRho).toBeCloseTo(1, 2);
+    expect(h2.companyInsights?.companyMoodRho).toBeCloseTo(1, 2);
+    expect(h2.companyInsights?.notLonelyWellbeingAvg).toBe(5);
+    expect(h2.companyInsights?.lonelyWellbeingAvg).toBe(2);
+    expect(h2.socialMediaInsights?.lowUsageWellbeingAvg).toBe(5);
+    expect(h2.socialMediaInsights?.higherUsageWellbeingAvg).toBe(2);
+    expect(h2.activityAssociations[0].activityId).toBe('act-passejar');
+    expect(h2.activityAssociations[0].wellbeingDiff).toBe(3);
+
+    const h3 = computeHorizon3Insights(checkIns, habits);
+    expect(h3.activityCategoryImpacts.find((c) => c.category === 'activitat')?.diff).toBe(3);
+    expect(h3.contextTagImpacts.find((c) => c.tag === 'feina_intensa')?.wellbeingDiff).toBe(-3);
+  });
 });

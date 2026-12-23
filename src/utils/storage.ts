@@ -1,12 +1,18 @@
 import { FACTORS_BY_ID, MAX_ACTIVE_HABITS, WELLBEING_FACTORS } from '../data/wellbeingEvidence';
 import type {
   ActiveHabit,
+  ActivityCategoryId,
   AnalyticsDisplayMode,
   ArchivedHabitInfo,
   AssessmentRecord,
+  DailyActivityOption,
   DailyCheckIn,
+  DailyContextTag,
   DriveSyncMetadata,
   FactorId,
+  NatureMinutesBucket,
+  SleepDurationBucket,
+  SocialMediaBucket,
   WellbeingAppState,
 } from '../types/wellbeing';
 import { sanitizeReminderSettings } from './reminders';
@@ -104,6 +110,21 @@ function sanitizeActiveHabits(raw: unknown): ActiveHabit[] {
   return valid;
 }
 
+const VALID_SLEEP_BUCKETS = new Set<SleepDurationBucket>(['lt6', '6_7', '7_8', '8_9', 'gt9']);
+const VALID_NATURE_BUCKETS = new Set<NatureMinutesBucket>([0, 15, 30, 60]);
+const VALID_SOCIAL_MEDIA_BUCKETS = new Set<SocialMediaBucket>(['lt1h', '1_2h', 'gt2h']);
+const VALID_CONTEXT_TAGS = new Set<DailyContextTag>([
+  'feina_intensa',
+  'malaltia_dolor',
+  'imprevist',
+  'descans_festiu',
+]);
+const VALID_ACTIVITY_CATEGORIES = new Set<ActivityCategoryId>([
+  'a_casa',
+  'ciutat',
+  'activitat',
+]);
+
 function sanitizeCheckIns(raw: unknown): Record<string, DailyCheckIn> {
   if (!raw || typeof raw !== 'object') return {};
   const result: Record<string, DailyCheckIn> = {};
@@ -116,12 +137,14 @@ function sanitizeCheckIns(raw: unknown): Record<string, DailyCheckIn> {
     const completedHabitIds = Array.isArray(obj.completedHabitIds)
       ? Array.from(
           new Set(
-            obj.completedHabitIds.filter((id): id is string => typeof id === 'string' && id.trim().length > 0)
+            obj.completedHabitIds.filter(
+              (id): id is string => typeof id === 'string' && id.trim().length > 0
+            )
           )
         )
       : [];
 
-    result[key] = {
+    const entry: DailyCheckIn = {
       date: key,
       mood: clampScore(obj.mood),
       energy: clampScore(obj.energy),
@@ -129,9 +152,124 @@ function sanitizeCheckIns(raw: unknown): Record<string, DailyCheckIn> {
       note: typeof obj.note === 'string' ? obj.note.trim().slice(0, 280) : '',
       updatedAt: typeof obj.updatedAt === 'string' ? obj.updatedAt : new Date().toISOString(),
     };
+
+    if (typeof obj.stress === 'number' && Number.isFinite(obj.stress)) {
+      entry.stress = clampScore(obj.stress);
+    }
+    if (typeof obj.meaning === 'number' && Number.isFinite(obj.meaning)) {
+      entry.meaning = clampScore(obj.meaning);
+    }
+    if (
+      typeof obj.sleepDuration === 'string' &&
+      VALID_SLEEP_BUCKETS.has(obj.sleepDuration as SleepDurationBucket)
+    ) {
+      entry.sleepDuration = obj.sleepDuration as SleepDurationBucket;
+    }
+    if (typeof obj.sleepQuality === 'number' && Number.isFinite(obj.sleepQuality)) {
+      entry.sleepQuality = clampScore(obj.sleepQuality);
+    }
+    if (typeof obj.companyLevel === 'number' && Number.isFinite(obj.companyLevel)) {
+      entry.companyLevel = clampScore(obj.companyLevel);
+    }
+    if (typeof obj.feltLonely === 'boolean') {
+      entry.feltLonely = obj.feltLonely;
+    }
+    if (Array.isArray(obj.activityIds)) {
+      const cleanActs = Array.from(
+        new Set(
+          obj.activityIds.filter(
+            (id): id is string => typeof id === 'string' && id.trim().length > 0
+          )
+        )
+      );
+      if (cleanActs.length > 0) entry.activityIds = cleanActs;
+    }
+    if (
+      typeof obj.natureMinutes === 'number' &&
+      VALID_NATURE_BUCKETS.has(obj.natureMinutes as NatureMinutesBucket)
+    ) {
+      entry.natureMinutes = obj.natureMinutes as NatureMinutesBucket;
+    }
+    if (
+      typeof obj.socialMediaUsage === 'string' &&
+      VALID_SOCIAL_MEDIA_BUCKETS.has(obj.socialMediaUsage as SocialMediaBucket)
+    ) {
+      entry.socialMediaUsage = obj.socialMediaUsage as SocialMediaBucket;
+    }
+    if (Array.isArray(obj.contextTags)) {
+      const cleanTags = Array.from(
+        new Set(
+          obj.contextTags.filter(
+            (t): t is DailyContextTag =>
+              typeof t === 'string' && VALID_CONTEXT_TAGS.has(t as DailyContextTag)
+          )
+        )
+      );
+      if (cleanTags.length > 0) entry.contextTags = cleanTags;
+    }
+
+    result[key] = entry;
   }
 
   return result;
+}
+
+function sanitizeActivityCatalog(raw: unknown): DailyActivityOption[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const list: DailyActivityOption[] = [];
+  const seen = new Set<string>();
+  for (const item of raw) {
+    if (!item || typeof item !== 'object') continue;
+    const obj = item as Record<string, unknown>;
+    if (
+      typeof obj.id !== 'string' ||
+      !obj.id.trim() ||
+      seen.has(obj.id.trim()) ||
+      typeof obj.label !== 'string' ||
+      !obj.label.trim() ||
+      typeof obj.category !== 'string' ||
+      !VALID_ACTIVITY_CATEGORIES.has(obj.category as ActivityCategoryId)
+    ) {
+      continue;
+    }
+    const id = obj.id.trim();
+    seen.add(id);
+    list.push({
+      id,
+      label: obj.label.trim().slice(0, 60),
+      category: obj.category as ActivityCategoryId,
+    });
+  }
+  return list;
+}
+
+function sanitizeActivityHistory(
+  raw: unknown,
+  catalog?: DailyActivityOption[]
+): Record<string, DailyActivityOption> | undefined {
+  const map: Record<string, DailyActivityOption> = {};
+  if (raw && typeof raw === 'object' && !Array.isArray(raw)) {
+    for (const [id, val] of Object.entries(raw as Record<string, unknown>)) {
+      if (!id.trim() || !val || typeof val !== 'object') continue;
+      const obj = val as Record<string, unknown>;
+      if (
+        typeof obj.label === 'string' &&
+        obj.label.trim() &&
+        typeof obj.category === 'string' &&
+        VALID_ACTIVITY_CATEGORIES.has(obj.category as ActivityCategoryId)
+      ) {
+        map[id.trim()] = {
+          id: id.trim(),
+          label: obj.label.trim().slice(0, 60),
+          category: obj.category as ActivityCategoryId,
+        };
+      }
+    }
+  }
+  for (const item of catalog ?? []) {
+    map[item.id] = item;
+  }
+  return Object.keys(map).length > 0 ? map : undefined;
 }
 
 function sanitizeAssessmentHistory(
@@ -238,6 +376,12 @@ export function parseAndValidateBackupJson(jsonText: string): ImportValidationRe
     typeof obj.habitsUpdatedAt === 'string' && obj.habitsUpdatedAt.trim()
       ? obj.habitsUpdatedAt
       : undefined;
+  const activityCatalog = sanitizeActivityCatalog(obj.activityCatalog);
+  const activityHistory = sanitizeActivityHistory(obj.activityHistory, activityCatalog);
+  const activitiesUpdatedAt =
+    typeof obj.activitiesUpdatedAt === 'string' && obj.activitiesUpdatedAt.trim()
+      ? obj.activitiesUpdatedAt
+      : undefined;
   const checkIns = sanitizeCheckIns(obj.checkIns);
   const reminders = sanitizeReminderSettings(obj.reminders);
   const analyticsDisplayMode = sanitizeAnalyticsMode(obj.analyticsDisplayMode);
@@ -255,6 +399,9 @@ export function parseAndValidateBackupJson(jsonText: string): ImportValidationRe
       activeHabits,
       ...(habitHistory ? { habitHistory } : {}),
       ...(habitsUpdatedAt ? { habitsUpdatedAt } : {}),
+      ...(activityCatalog ? { activityCatalog } : {}),
+      ...(activityHistory ? { activityHistory } : {}),
+      ...(activitiesUpdatedAt ? { activitiesUpdatedAt } : {}),
       checkIns,
       ...(reminders ? { reminders } : {}),
       ...(analyticsDisplayMode ? { analyticsDisplayMode } : {}),
@@ -272,6 +419,9 @@ export function serializeBackupJson(state: WellbeingAppState): string {
     activeHabits: state.activeHabits,
     ...(state.habitHistory ? { habitHistory: state.habitHistory } : {}),
     ...(state.habitsUpdatedAt ? { habitsUpdatedAt: state.habitsUpdatedAt } : {}),
+    ...(state.activityCatalog ? { activityCatalog: state.activityCatalog } : {}),
+    ...(state.activityHistory ? { activityHistory: state.activityHistory } : {}),
+    ...(state.activitiesUpdatedAt ? { activitiesUpdatedAt: state.activitiesUpdatedAt } : {}),
     checkIns: state.checkIns,
     ...(state.reminders ? { reminders: state.reminders } : {}),
     ...(state.analyticsDisplayMode ? { analyticsDisplayMode: state.analyticsDisplayMode } : {}),

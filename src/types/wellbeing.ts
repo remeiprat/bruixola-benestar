@@ -87,6 +87,22 @@ export interface AssessmentRecord {
   scores: Record<FactorId, number>;
 }
 
+export type SleepDurationBucket = 'lt6' | '6_7' | '7_8' | '8_9' | 'gt9';
+export type NatureMinutesBucket = 0 | 15 | 30 | 60;
+export type SocialMediaBucket = 'lt1h' | '1_2h' | 'gt2h';
+export type DailyContextTag =
+  | 'feina_intensa'
+  | 'malaltia_dolor'
+  | 'imprevist'
+  | 'descans_festiu';
+export type ActivityCategoryId = 'a_casa' | 'ciutat' | 'activitat';
+
+export interface DailyActivityOption {
+  id: string;
+  label: string;
+  category: ActivityCategoryId;
+}
+
 export interface DailyCheckIn {
   /** Local ISO date string YYYY-MM-DD */
   date: string;
@@ -94,6 +110,26 @@ export interface DailyCheckIn {
   mood: number;
   /** 1 to 5 */
   energy: number;
+  /** Optional 1 (molt baix / calma) to 5 (molt alt / sobrecarregat) */
+  stress?: number;
+  /** Optional 1 to 5 (eudaimonic: «avui el dia ha valgut la pena») */
+  meaning?: number;
+  /** Optional sleep duration bucket around the 7–8h reference */
+  sleepDuration?: SleepDurationBucket;
+  /** Optional 1 to 5 sleep quality */
+  sleepQuality?: number;
+  /** Optional 1 (tot el dia sol/a) to 5 (molt acompanyat/da) */
+  companyLevel?: number;
+  /** Optional subjective loneliness indicator (independent of company level) */
+  feltLonely?: boolean;
+  /** Optional IDs of daily activities performed */
+  activityIds?: string[];
+  /** Optional minutes in green/natural spaces (0, 15, 30, 60+) */
+  natureMinutes?: NatureMinutesBucket;
+  /** Optional passive social media usage bucket (<1h, 1-2h, >2h) */
+  socialMediaUsage?: SocialMediaBucket;
+  /** Optional external context tags */
+  contextTags?: DailyContextTag[];
   /** IDs of ActiveHabit completed on this date */
   completedHabitIds: string[];
   /** Optional 1-line reflection or gratitude note */
@@ -140,6 +176,9 @@ export interface WellbeingAppState {
   activeHabits: ActiveHabit[];
   habitHistory?: Record<string, ArchivedHabitInfo>;
   habitsUpdatedAt?: string;
+  activityCatalog?: DailyActivityOption[];
+  activityHistory?: Record<string, DailyActivityOption>;
+  activitiesUpdatedAt?: string;
   checkIns: Record<string, DailyCheckIn>;
   reminders?: ReminderSettings;
   analyticsDisplayMode?: AnalyticsDisplayMode;

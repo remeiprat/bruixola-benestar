@@ -1,13 +1,29 @@
-import { FACTORS_BY_ID, PILLARS_BY_ID, WELLBEING_FACTORS, WELLBEING_PILLARS } from '../data/wellbeingEvidence';
+import {
+  ACTIVITY_CATEGORIES,
+  DAILY_CONTEXT_OPTIONS,
+  DEFAULT_ACTIVITY_HISTORY,
+} from '../data/dailyVariables';
+import {
+  FACTORS_BY_ID,
+  PILLARS_BY_ID,
+  WELLBEING_FACTORS,
+  WELLBEING_PILLARS,
+} from '../data/wellbeingEvidence';
 import type {
   ActiveHabit,
+  ActivityCategoryId,
   ArchivedHabitInfo,
   AssessmentRecord,
+  DailyActivityOption,
   DailyCheckIn,
+  DailyContextTag,
   FactorId,
+  NatureMinutesBucket,
   PillarId,
+  SleepDurationBucket,
+  SocialMediaBucket,
 } from '../types/wellbeing';
-import { parseLocalDateKey, toLocalDateKey } from './dates';
+import { getRecentDateKeys, parseLocalDateKey, toLocalDateKey } from './dates';
 import { clampScore } from './scoring';
 
 // --- Core robust descriptive & non-parametric statistics ---
@@ -119,6 +135,16 @@ interface NormalizedEntry {
   monthKey: string;
   mood: number;
   energy: number;
+  stress?: number;
+  meaning?: number;
+  sleepDuration?: SleepDurationBucket;
+  sleepQuality?: number;
+  companyLevel?: number;
+  feltLonely?: boolean;
+  activityIds: string[];
+  natureMinutes?: NatureMinutesBucket;
+  socialMediaUsage?: SocialMediaBucket;
+  contextTags: DailyContextTag[];
   wellbeing: number;
   completedHabitIds: string[];
   hasNote: boolean;
@@ -138,12 +164,34 @@ function getSortedEntries(checkIns: Record<string, DailyCheckIn>): NormalizedEnt
         monthKey: entry.date.slice(0, 7),
         mood,
         energy,
+        stress: entry.stress !== undefined ? clampScore(entry.stress) : undefined,
+        meaning: entry.meaning !== undefined ? clampScore(entry.meaning) : undefined,
+        sleepDuration: entry.sleepDuration,
+        sleepQuality:
+          entry.sleepQuality !== undefined ? clampScore(entry.sleepQuality) : undefined,
+        companyLevel:
+          entry.companyLevel !== undefined ? clampScore(entry.companyLevel) : undefined,
+        feltLonely: entry.feltLonely,
+        activityIds: entry.activityIds ?? [],
+        natureMinutes: entry.natureMinutes,
+        socialMediaUsage: entry.socialMediaUsage,
+        contextTags: entry.contextTags ?? [],
         wellbeing: (mood + energy) / 2,
         completedHabitIds: entry.completedHabitIds,
         hasNote: entry.note.trim().length > 0,
         note: entry.note.trim(),
       };
     });
+}
+
+function resolveActivityMeta(
+  activityId: string,
+  activityCatalog?: DailyActivityOption[],
+  activityHistory?: Record<string, DailyActivityOption>
+): DailyActivityOption | null {
+  const fromCatalog = activityCatalog?.find((a) => a.id === activityId);
+  if (fromCatalog) return fromCatalog;
+  return activityHistory?.[activityId] ?? DEFAULT_ACTIVITY_HISTORY[activityId] ?? null;
 }
 
 function nextCalendarDateKey(dateKey: string): string {
@@ -181,11 +229,21 @@ export interface HabitAdherenceItem {
   ratePct: number;
 }
 
+export interface WeeklyNatureSummary {
+  totalMinutes: number;
+  targetMinutes: number;
+  daysLogged: number;
+  reachedTarget: boolean;
+}
+
 export interface Horizon1Insights {
   totalLoggedDays: number;
   unlocked: boolean;
   moodBaseline: MetricBaseline | null;
   energyBaseline: MetricBaseline | null;
+  stressBaseline: MetricBaseline | null;
+  meaningBaseline: MetricBaseline | null;
+  weeklyNatureSummary: WeeklyNatureSummary | null;
   habitAdherence: HabitAdherenceItem[];
   noteComparison: {
     withNoteAvg: number;
@@ -205,7 +263,8 @@ export interface Horizon1Insights {
 
 export function computeHorizon1Insights(
   checkIns: Record<string, DailyCheckIn>,
-  activeHabits: ActiveHabit[]
+  activeHabits: ActiveHabit[],
+  referenceDate: Date = new Date()
 ): Horizon1Insights {
   const entries = getSortedEntries(checkIns);
   const n = entries.length;
@@ -225,6 +284,33 @@ export function computeHorizon1Insights(
 
   const moodBaseline = makeBaseline(entries.map((e) => e.mood));
   const energyBaseline = makeBaseline(entries.map((e) => e.energy));
+  const stressBaseline = makeBaseline(
+    entries.map((e) => e.stress).filter((v): v is number => v !== undefined)
+  );
+  const meaningBaseline = makeBaseline(
+    entries.map((e) => e.meaning).filter((v): v is number => v !== undefined)
+  );
+
+  // Weekly nature minutes (last 7 calendar days) vs. 120 min/week reference
+  const recent7Keys = new Set(getRecentDateKeys(7, referenceDate));
+  const recentNatureEntries = entries.filter(
+    (e) => recent7Keys.has(e.date) && e.natureMinutes !== undefined
+  );
+  const weeklyNatureSummary: WeeklyNatureSummary | null =
+    recentNatureEntries.length > 0
+      ? (() => {
+          const totalMinutes = recentNatureEntries.reduce(
+            (sum, e) => sum + (e.natureMinutes ?? 0),
+            0
+          );
+          return {
+            totalMinutes,
+            targetMinutes: 120,
+            daysLogged: recentNatureEntries.length,
+            reachedTarget: totalMinutes >= 120,
+          };
+        })()
+      : null;
 
   const habitAdherence: HabitAdherenceItem[] =
     n >= 5
@@ -274,6 +360,9 @@ export function computeHorizon1Insights(
     unlocked,
     moodBaseline,
     energyBaseline,
+    stressBaseline,
+    meaningBaseline,
+    weeklyNatureSummary,
     habitAdherence,
     noteComparison,
     weekdayVsWeekend,
@@ -329,6 +418,44 @@ export interface AssessmentDeltaSummary {
   biggestDrops: { factorId: FactorId; name: string; delta: number }[];
 }
 
+export interface SleepInsights {
+  sampleSize: number;
+  optimalSleepEnergyAvg: number | null;
+  shortSleepEnergyAvg: number | null;
+  optimalSleepDays: number;
+  shortSleepDays: number;
+  qualityEnergyRho: number | null;
+  qualityMoodRho: number | null;
+}
+
+export interface CompanyInsights {
+  companySampleSize: number;
+  companyMoodRho: number | null;
+  lonelyWellbeingAvg: number | null;
+  notLonelyWellbeingAvg: number | null;
+  lonelyDaysCount: number;
+  notLonelyDaysCount: number;
+}
+
+export interface SocialMediaInsights {
+  lowUsageWellbeingAvg: number;
+  higherUsageWellbeingAvg: number;
+  lowCount: number;
+  higherCount: number;
+}
+
+export interface ActivityAssociationItem {
+  activityId: string;
+  label: string;
+  category: ActivityCategoryId;
+  doneCount: number;
+  notDoneCount: number;
+  wellbeingDiff: number;
+  moodDiff: number;
+  energyDiff: number;
+  spearmanRho: number | null;
+}
+
 export interface Horizon2Insights {
   rollingTrend: RollingTrendPoint[];
   stability: {
@@ -340,6 +467,10 @@ export interface Horizon2Insights {
   } | null;
   habitAssociations: HabitAssociationItem[];
   laggedAssociations: LaggedHabitAssociationItem[];
+  sleepInsights: SleepInsights | null;
+  companyInsights: CompanyInsights | null;
+  socialMediaInsights: SocialMediaInsights | null;
+  activityAssociations: ActivityAssociationItem[];
   weekdayProfile: WeekdayProfileItem[] | null;
   assessmentComparison: AssessmentDeltaSummary | null;
   unlockedCount: number;
@@ -359,7 +490,9 @@ export function computeHorizon2Insights(
   checkIns: Record<string, DailyCheckIn>,
   activeHabits: ActiveHabit[],
   habitHistory?: Record<string, ArchivedHabitInfo>,
-  assessmentHistory?: AssessmentRecord[]
+  assessmentHistory?: AssessmentRecord[],
+  activityCatalog?: DailyActivityOption[],
+  activityHistory?: Record<string, DailyActivityOption>
 ): Horizon2Insights {
   const entries = getSortedEntries(checkIns);
   const entriesByDate = new Map(entries.map((e) => [e.date, e]));
@@ -546,11 +679,136 @@ export function computeHorizon2Insights(
     };
   }
 
+  // 7. Sleep duration & quality vs. energy/mood (n >= 8)
+  const sleepDurationEntries = entries.filter((e) => e.sleepDuration !== undefined);
+  const sleepQualityEntries = entries.filter((e) => e.sleepQuality !== undefined);
+  let sleepInsights: SleepInsights | null = null;
+  if (sleepDurationEntries.length >= 8 || sleepQualityEntries.length >= 8) {
+    const optimal = sleepDurationEntries.filter((e) => e.sleepDuration === '7_8');
+    const short = sleepDurationEntries.filter(
+      (e) => e.sleepDuration === 'lt6' || e.sleepDuration === '6_7'
+    );
+    const hasDurationContrast = optimal.length >= 2 && short.length >= 2;
+    const qEnergyRho =
+      sleepQualityEntries.length >= 8
+        ? spearmanRho(
+            sleepQualityEntries.map((e) => e.sleepQuality!),
+            sleepQualityEntries.map((e) => e.energy)
+          )
+        : null;
+    const qMoodRho =
+      sleepQualityEntries.length >= 8
+        ? spearmanRho(
+            sleepQualityEntries.map((e) => e.sleepQuality!),
+            sleepQualityEntries.map((e) => e.mood)
+          )
+        : null;
+
+    if (hasDurationContrast || qEnergyRho !== null || qMoodRho !== null) {
+      sleepInsights = {
+        sampleSize: Math.max(sleepDurationEntries.length, sleepQualityEntries.length),
+        optimalSleepEnergyAvg: hasDurationContrast
+          ? round1(mean(optimal.map((e) => e.energy))!)
+          : null,
+        shortSleepEnergyAvg: hasDurationContrast
+          ? round1(mean(short.map((e) => e.energy))!)
+          : null,
+        optimalSleepDays: optimal.length,
+        shortSleepDays: short.length,
+        qualityEnergyRho: qEnergyRho !== null ? round2(qEnergyRho) : null,
+        qualityMoodRho: qMoodRho !== null ? round2(qMoodRho) : null,
+      };
+    }
+  }
+
+  // 8. Company level & subjective loneliness (n >= 8 or >= 2 lonely & >= 2 not lonely)
+  const companyEntries = entries.filter((e) => e.companyLevel !== undefined);
+  const lonelyEntries = entries.filter((e) => e.feltLonely === true);
+  const notLonelyEntries = entries.filter((e) => e.feltLonely === false);
+  const companyMoodRho =
+    companyEntries.length >= 8
+      ? spearmanRho(
+          companyEntries.map((e) => e.companyLevel!),
+          companyEntries.map((e) => e.mood)
+        )
+      : null;
+  const hasLonelyContrast = lonelyEntries.length >= 2 && notLonelyEntries.length >= 2;
+  const companyInsights: CompanyInsights | null =
+    companyMoodRho !== null || hasLonelyContrast
+      ? {
+          companySampleSize: companyEntries.length,
+          companyMoodRho: companyMoodRho !== null ? round2(companyMoodRho) : null,
+          lonelyWellbeingAvg: hasLonelyContrast
+            ? round1(mean(lonelyEntries.map((e) => e.wellbeing))!)
+            : null,
+          notLonelyWellbeingAvg: hasLonelyContrast
+            ? round1(mean(notLonelyEntries.map((e) => e.wellbeing))!)
+            : null,
+          lonelyDaysCount: lonelyEntries.length,
+          notLonelyDaysCount: notLonelyEntries.length,
+        }
+      : null;
+
+  // 9. Social media passive usage (< 1h vs >= 1h, n >= 8)
+  const smEntries = entries.filter((e) => e.socialMediaUsage !== undefined);
+  const smLow = smEntries.filter((e) => e.socialMediaUsage === 'lt1h');
+  const smHigher = smEntries.filter(
+    (e) => e.socialMediaUsage === '1_2h' || e.socialMediaUsage === 'gt2h'
+  );
+  const socialMediaInsights: SocialMediaInsights | null =
+    smEntries.length >= 8 && smLow.length >= 2 && smHigher.length >= 2
+      ? {
+          lowUsageWellbeingAvg: round1(mean(smLow.map((e) => e.wellbeing))!),
+          higherUsageWellbeingAvg: round1(mean(smHigher.map((e) => e.wellbeing))!),
+          lowCount: smLow.length,
+          higherCount: smHigher.length,
+        }
+      : null;
+
+  // 10. Daily activity associations (n >= 10, >= 3 done & >= 3 not done)
+  const activityAssociations: ActivityAssociationItem[] = [];
+  if (entries.length >= 10) {
+    const seenActIds = new Set<string>();
+    for (const e of entries) {
+      for (const id of e.activityIds) seenActIds.add(id);
+    }
+    for (const actId of seenActIds) {
+      const meta = resolveActivityMeta(actId, activityCatalog, activityHistory);
+      if (!meta) continue;
+      const done = entries.filter((e) => e.activityIds.includes(actId));
+      const notDone = entries.filter((e) => !e.activityIds.includes(actId));
+      if (done.length < 3 || notDone.length < 3) continue;
+      const x = entries.map((e) => (e.activityIds.includes(actId) ? 1 : 0));
+      const y = entries.map((e) => e.wellbeing);
+      const rho = spearmanRho(x, y);
+      activityAssociations.push({
+        activityId: actId,
+        label: meta.label,
+        category: meta.category,
+        doneCount: done.length,
+        notDoneCount: notDone.length,
+        wellbeingDiff: round2(
+          mean(done.map((e) => e.wellbeing))! - mean(notDone.map((e) => e.wellbeing))!
+        ),
+        moodDiff: round2(mean(done.map((e) => e.mood))! - mean(notDone.map((e) => e.mood))!),
+        energyDiff: round2(
+          mean(done.map((e) => e.energy))! - mean(notDone.map((e) => e.energy))!
+        ),
+        spearmanRho: rho !== null ? round2(rho) : null,
+      });
+    }
+    activityAssociations.sort((a, b) => b.wellbeingDiff - a.wellbeingDiff);
+  }
+
   const unlockedCount = [
     rollingTrend.length > 0,
     stability !== null,
     habitAssociations.length > 0,
     laggedAssociations.length > 0,
+    sleepInsights !== null,
+    companyInsights !== null,
+    socialMediaInsights !== null,
+    activityAssociations.length > 0,
     weekdayProfile !== null,
     assessmentComparison !== null,
   ].filter(Boolean).length;
@@ -560,6 +818,10 @@ export function computeHorizon2Insights(
     stability,
     habitAssociations,
     laggedAssociations,
+    sleepInsights,
+    companyInsights,
+    socialMediaInsights,
+    activityAssociations: activityAssociations.slice(0, 6),
     weekdayProfile,
     assessmentComparison,
     unlockedCount,
@@ -600,6 +862,20 @@ export interface LexicalKeywordItem {
   count: number;
 }
 
+export interface ActivityCategoryImpactItem {
+  category: ActivityCategoryId;
+  label: string;
+  doneDays: number;
+  diff: number;
+}
+
+export interface ContextTagImpactItem {
+  tag: DailyContextTag;
+  label: string;
+  daysCount: number;
+  wellbeingDiff: number;
+}
+
 export interface Horizon3Insights {
   monthlySeries: MonthlySummaryPoint[];
   longTermSlopePerMonth: number | null;
@@ -613,6 +889,8 @@ export interface Horizon3Insights {
   } | null;
   doseResponse: DoseResponseBucket[] | null;
   pillarImpacts: PillarImpactItem[];
+  activityCategoryImpacts: ActivityCategoryImpactItem[];
+  contextTagImpacts: ContextTagImpactItem[];
   lexicalThemes: {
     totalNotesCount: number;
     highDaysKeywords: LexicalKeywordItem[];
@@ -691,7 +969,9 @@ export function extractCatalanKeywords(notes: string[], limit = 6): LexicalKeywo
 export function computeHorizon3Insights(
   checkIns: Record<string, DailyCheckIn>,
   activeHabits: ActiveHabit[],
-  habitHistory?: Record<string, ArchivedHabitInfo>
+  habitHistory?: Record<string, ArchivedHabitInfo>,
+  activityCatalog?: DailyActivityOption[],
+  activityHistory?: Record<string, DailyActivityOption>
 ): Horizon3Insights {
   const entries = getSortedEntries(checkIns);
 
@@ -850,12 +1130,61 @@ export function computeHorizon3Insights(
     }
   }
 
+  // 7. Activity category impacts (A casa, Ciutat, Activitat) when >= 20 days have activities
+  const entriesWithActs = entries.filter((e) => e.activityIds.length > 0);
+  const activityCategoryImpacts: ActivityCategoryImpactItem[] = [];
+  if (entriesWithActs.length >= 20) {
+    for (const cat of ACTIVITY_CATEGORIES) {
+      const withCat = entries.filter((e) =>
+        e.activityIds.some(
+          (id) => resolveActivityMeta(id, activityCatalog, activityHistory)?.category === cat.id
+        )
+      );
+      const withoutCat = entries.filter(
+        (e) =>
+          !e.activityIds.some(
+            (id) => resolveActivityMeta(id, activityCatalog, activityHistory)?.category === cat.id
+          )
+      );
+      if (withCat.length >= 4 && withoutCat.length >= 4) {
+        activityCategoryImpacts.push({
+          category: cat.id,
+          label: cat.label,
+          doneDays: withCat.length,
+          diff: round2(
+            mean(withCat.map((e) => e.wellbeing))! - mean(withoutCat.map((e) => e.wellbeing))!
+          ),
+        });
+      }
+    }
+    activityCategoryImpacts.sort((a, b) => b.diff - a.diff);
+  }
+
+  // 8. External context tag impacts (when >= 3 days with tag and >= 5 without)
+  const contextTagImpacts: ContextTagImpactItem[] = [];
+  for (const opt of DAILY_CONTEXT_OPTIONS) {
+    const withTag = entries.filter((e) => e.contextTags.includes(opt.id));
+    const withoutTag = entries.filter((e) => !e.contextTags.includes(opt.id));
+    if (withTag.length >= 3 && withoutTag.length >= 5) {
+      contextTagImpacts.push({
+        tag: opt.id,
+        label: opt.label,
+        daysCount: withTag.length,
+        wellbeingDiff: round2(
+          mean(withTag.map((e) => e.wellbeing))! - mean(withoutTag.map((e) => e.wellbeing))!
+        ),
+      });
+    }
+  }
+
   const unlockedCount = [
     monthlySeries.length >= 3,
     resilience !== null,
     moodEnergyCoupling !== null,
     doseResponse !== null,
     pillarImpacts.length > 0,
+    activityCategoryImpacts.length > 0,
+    contextTagImpacts.length > 0,
     lexicalThemes !== null,
   ].filter(Boolean).length;
 
@@ -866,6 +1195,8 @@ export function computeHorizon3Insights(
     moodEnergyCoupling,
     doseResponse,
     pillarImpacts,
+    activityCategoryImpacts,
+    contextTagImpacts,
     lexicalThemes,
     unlockedCount,
   };

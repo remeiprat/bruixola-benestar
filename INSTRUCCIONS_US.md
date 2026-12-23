@@ -38,12 +38,13 @@ L’app limita els hàbits actius a un **màxim de 3** per evitar la sobrecàrre
 - Al catàleg apareixen destacades primer les propostes de les teves **2 àrees prioritàries**.
 - Pots **personalitzar** el text o el moment de qualsevol hàbit (icona del llapis), **treure’n** un per provar-ne un altre, o **crear un micro-hàbit propi** vinculat a qualsevol dels 9 factors.
 
-### 3. Pestanya «Avui» — Registre diari en menys d’1 minut
+### 3. Pestanya «Avui» — Registre diari d’un sol toc
 Cada dia que et vingui de gust:
-1. Marca el teu **estat d’ànim** (1–5) i la teva **energia** (1–5).
-2. Toca els micro-hàbits que hagis pogut fer (i prem *«Per què?»* si vols recordar-ne la base científica).
-3. Opcionalment, escriu **una línia de reflexió o gratitud**.
-4. Prem **Guardar registre**.
+1. Marca el teu **estat d’ànim** (1–5), la teva **energia** (1–5) i, si vols, **estrès/càrrega** (1–5) i **sentit del dia** (*ha valgut la pena?*).
+2. Afegeix opcionalment el **son** (tram d’hores i qualitat 1–5) i el **grau de companyia** (1–5 + botó *«Avui m’he sentit sol/a»*).
+3. Marca els **micro-hàbits actius** i les **activitats realitzades** (agrupades en *A casa*, *Ciutat* i *Activitat*; pots prémer **Personalitzar llista** per afegir-ne o treure’n).
+4. Si et convé, indica els **minuts de natura**, l’**ús passiu de xarxes**, el **context extern** (feina intensa, malaltia/dolor, imprevist, descans/festiu) i **una línia de reflexió o gratitud**.
+5. Prem **Guardar registre**.
 
 Si un dia te n’oblides, pots tocar qualsevol dels **darrers 7 dies** a la barra superior d’*Avui* per completar-lo o revisar-lo.
 

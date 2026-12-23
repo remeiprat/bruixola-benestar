@@ -8,15 +8,21 @@ import {
   Layers,
   Lock,
   MessageSquareQuote,
+  Moon,
+  Smartphone,
   Sparkles,
+  Trees,
   TrendingUp,
+  Users,
 } from 'lucide-react';
+import { ACTIVITY_CATEGORIES } from '../../data/dailyVariables';
 import { MAX_ACTIVE_HABITS } from '../../data/wellbeingEvidence';
 import type {
   ActiveHabit,
   AnalyticsDisplayMode,
   ArchivedHabitInfo,
   AssessmentRecord,
+  DailyActivityOption,
   DailyCheckIn,
 } from '../../types/wellbeing';
 import {
@@ -35,6 +41,8 @@ interface ProgressViewProps {
   checkIns: Record<string, DailyCheckIn>;
   activeHabits: ActiveHabit[];
   habitHistory?: Record<string, ArchivedHabitInfo>;
+  activityCatalog?: DailyActivityOption[];
+  activityHistory?: Record<string, DailyActivityOption>;
   assessmentHistory?: AssessmentRecord[];
   displayMode: AnalyticsDisplayMode;
   onChangeDisplayMode: (mode: AnalyticsDisplayMode) => void;
@@ -66,6 +74,8 @@ export function ProgressView({
   checkIns,
   activeHabits,
   habitHistory,
+  activityCatalog,
+  activityHistory,
   assessmentHistory,
   displayMode,
   onChangeDisplayMode,
@@ -84,13 +94,28 @@ export function ProgressView({
   );
 
   const h2 = useMemo(
-    () => computeHorizon2Insights(checkIns, activeHabits, habitHistory, assessmentHistory),
-    [checkIns, activeHabits, habitHistory, assessmentHistory]
+    () =>
+      computeHorizon2Insights(
+        checkIns,
+        activeHabits,
+        habitHistory,
+        assessmentHistory,
+        activityCatalog,
+        activityHistory
+      ),
+    [checkIns, activeHabits, habitHistory, assessmentHistory, activityCatalog, activityHistory]
   );
 
   const h3 = useMemo(
-    () => computeHorizon3Insights(checkIns, activeHabits, habitHistory),
-    [checkIns, activeHabits, habitHistory]
+    () =>
+      computeHorizon3Insights(
+        checkIns,
+        activeHabits,
+        habitHistory,
+        activityCatalog,
+        activityHistory
+      ),
+    [checkIns, activeHabits, habitHistory, activityCatalog, activityHistory]
   );
 
   const recentNotes = useMemo(
@@ -300,18 +325,57 @@ export function ProgressView({
           </span>
         </div>
 
-        {!h1.unlocked ? (
+        {!h1.unlocked && !h1.weeklyNatureSummary ? (
           <div className="flex items-start gap-2.5 rounded-2xl bg-[#FAF8F4] p-4 text-xs leading-relaxed text-[#4B5953]">
             <Lock className="mt-0.5 h-4 w-4 shrink-0 text-[#76847E]" aria-hidden="true" />
             <p>
               Es desbloqueja a partir de <strong>4 dies registrats</strong> (ara en tens{' '}
-              {h1.totalLoggedDays}). Mostrarà la teva línia base separada d’ànim i energia, la
-              facilitat real de cada hàbit i el contrast entre setmana i cap de setmana.
+              {h1.totalLoggedDays}). Mostrarà la teva línia base separada d’ànim, energia, estrès i
+              sentit, els minuts de natura setmanals i la facilitat real de cada hàbit.
             </p>
           </div>
         ) : (
           <div className="space-y-4">
-            {/* Separate Mood vs Energy baseline */}
+            {/* Weekly nature progress toward 120 min/week */}
+            {h1.weeklyNatureSummary && (
+              <div className="space-y-2 rounded-2xl border border-[#C5DDD5] bg-[#E8F1EE]/65 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <span className="inline-flex items-center gap-1.5 font-semibold text-[#1E463B]">
+                    <Trees className="h-4 w-4 text-[#2A5C4F]" aria-hidden="true" />
+                    Contacte amb la natura (darrers 7 dies)
+                  </span>
+                  <span className="font-semibold text-[#1E463B]">
+                    {showNumbers
+                      ? `${h1.weeklyNatureSummary.totalMinutes} / ${h1.weeklyNatureSummary.targetMinutes} min`
+                      : h1.weeklyNatureSummary.reachedTarget
+                        ? 'Llindar de referència assolit'
+                        : 'Sumant estones al verd'}
+                  </span>
+                </div>
+                <div className="h-2.5 w-full overflow-hidden rounded-full bg-white/80">
+                  <div
+                    className="h-full rounded-full bg-[#2A5C4F] transition-all"
+                    style={{
+                      width: `${Math.min(
+                        100,
+                        Math.round(
+                          (h1.weeklyNatureSummary.totalMinutes /
+                            h1.weeklyNatureSummary.targetMinutes) *
+                            100
+                        )
+                      )}%`,
+                    }}
+                  />
+                </div>
+                <p className="text-[11px] text-[#2D5549]">
+                  Referència observacional de l’informe: a partir de 120 min/setmana s’observa més
+                  probabilitat de bona salut i benestar alt
+                  {showTechnical && ` (${h1.weeklyNatureSummary.daysLogged} dies anotats)`}.
+                </p>
+              </div>
+            )}
+
+            {/* Separate Mood, Energy, Stress & Meaning baselines */}
             {h1.moodBaseline && h1.energyBaseline && (
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="rounded-2xl border border-[#EFEAE0] bg-[#FAF8F4]/70 p-4">
@@ -365,6 +429,64 @@ export function ProgressView({
                     </p>
                   )}
                 </div>
+
+                {h1.stressBaseline && (
+                  <div className="rounded-2xl border border-[#EFEAE0] bg-[#FAF8F4]/70 p-4">
+                    <p className="text-xs font-semibold text-[#8B3F25]">
+                      Línia base d’Estrès / càrrega
+                    </p>
+                    {showNumbers ? (
+                      <p className="mt-1 text-lg font-semibold text-[#1E2623]">
+                        Mitjana {h1.stressBaseline.mean}/5{' '}
+                        <span className="text-xs font-normal text-[#5B6963]">
+                          (mediana {h1.stressBaseline.median})
+                        </span>
+                      </p>
+                    ) : (
+                      <p className="mt-1 text-sm font-medium text-[#1E2623]">
+                        {h1.stressBaseline.mean <= 2.3
+                          ? 'Càrrega d’estrès habitualment baixa'
+                          : h1.stressBaseline.mean <= 3.4
+                            ? 'Estrès moderat segons la jornada'
+                            : 'Nivell de càrrega o estrès elevat'}
+                      </p>
+                    )}
+                    {showTechnical && (
+                      <p className="mt-1 text-[11px] text-[#5B6963]">
+                        Rang {h1.stressBaseline.min}–{h1.stressBaseline.max} · SD ={' '}
+                        {h1.stressBaseline.sd ?? '—'}
+                      </p>
+                    )}
+                  </div>
+                )}
+
+                {h1.meaningBaseline && (
+                  <div className="rounded-2xl border border-[#EFEAE0] bg-[#FAF8F4]/70 p-4">
+                    <p className="text-xs font-semibold text-[#8A5E1E]">
+                      Sentit del dia (eudaimònic)
+                    </p>
+                    {showNumbers ? (
+                      <p className="mt-1 text-lg font-semibold text-[#1E2623]">
+                        Mitjana {h1.meaningBaseline.mean}/5{' '}
+                        <span className="text-xs font-normal text-[#5B6963]">
+                          (mediana {h1.meaningBaseline.median})
+                        </span>
+                      </p>
+                    ) : (
+                      <p className="mt-1 text-sm font-medium text-[#1E2623]">
+                        {h1.meaningBaseline.mean >= 3.8
+                          ? 'Sensació freqüent que els dies valen la pena'
+                          : 'Sentit quotidià moderat'}
+                      </p>
+                    )}
+                    {showTechnical && (
+                      <p className="mt-1 text-[11px] text-[#5B6963]">
+                        Rang {h1.meaningBaseline.min}–{h1.meaningBaseline.max} · SD ={' '}
+                        {h1.meaningBaseline.sd ?? '—'}
+                      </p>
+                    )}
+                  </div>
+                )}
               </div>
             )}
 
@@ -607,6 +729,174 @@ export function ProgressView({
               </div>
             )}
 
+            {/* Sleep, Company/Loneliness & Social Media insights */}
+            {(h2.sleepInsights || h2.companyInsights || h2.socialMediaInsights) && (
+              <div className="grid gap-3 sm:grid-cols-2">
+                {h2.sleepInsights && (
+                  <div className="rounded-2xl border border-[#EFEAE0] bg-[#FAF8F4]/70 p-4 text-xs">
+                    <div className="flex items-center gap-1.5 font-semibold text-[#1E2623]">
+                      <Moon className="h-3.5 w-3.5 text-[#2A5C4F]" aria-hidden="true" />
+                      Son vs. Energia i Ànim
+                    </div>
+                    <p className="mt-1.5 leading-relaxed text-[#4B5953]">
+                      {h2.sleepInsights.optimalSleepEnergyAvg !== null &&
+                      h2.sleepInsights.shortSleepEnergyAvg !== null ? (
+                        showNumbers ? (
+                          <>
+                            Dormint 7–8 h: energia mitjana{' '}
+                            <strong className="text-[#1E463B]">
+                              {h2.sleepInsights.optimalSleepEnergyAvg}/5
+                            </strong>{' '}
+                            vs. menys de 7 h:{' '}
+                            <strong>{h2.sleepInsights.shortSleepEnergyAvg}/5</strong>.
+                          </>
+                        ) : (
+                          describeDiffQualitatively(
+                            h2.sleepInsights.optimalSleepEnergyAvg -
+                              h2.sleepInsights.shortSleepEnergyAvg
+                          ) + ' en energia quan descanses 7–8 hores.'
+                        )
+                      ) : (
+                        'La qualitat del descans es correlaciona amb el teu nivell d’energia diari.'
+                      )}
+                    </p>
+                    {showTechnical && (
+                      <p className="mt-1 text-[11px] text-[#5B6963]">
+                        n = {h2.sleepInsights.sampleSize} · ρ qualitat–energia ={' '}
+                        {h2.sleepInsights.qualityEnergyRho ?? '—'} · ρ qualitat–ànim ={' '}
+                        {h2.sleepInsights.qualityMoodRho ?? '—'}
+                      </p>
+                    )}
+                  </div>
+                )}
+
+                {h2.companyInsights && (
+                  <div className="rounded-2xl border border-[#EFEAE0] bg-[#FAF8F4]/70 p-4 text-xs">
+                    <div className="flex items-center gap-1.5 font-semibold text-[#1E2623]">
+                      <Users className="h-3.5 w-3.5 text-[#2A5C4F]" aria-hidden="true" />
+                      Companyia i soledat percebuda
+                    </div>
+                    <p className="mt-1.5 leading-relaxed text-[#4B5953]">
+                      {h2.companyInsights.lonelyWellbeingAvg !== null &&
+                      h2.companyInsights.notLonelyWellbeingAvg !== null ? (
+                        showNumbers ? (
+                          <>
+                            Dies sense soledat:{' '}
+                            <strong className="text-[#1E463B]">
+                              {h2.companyInsights.notLonelyWellbeingAvg}/5
+                            </strong>{' '}
+                            vs. dies amb sensació de soledat:{' '}
+                            <strong className="text-[#8B3F25]">
+                              {h2.companyInsights.lonelyWellbeingAvg}/5
+                            </strong>
+                            .
+                          </>
+                        ) : (
+                          'La sensació subjectiva de soledat marca una diferència visible en el benestar del dia.'
+                        )
+                      ) : h2.companyInsights.companyMoodRho !== null &&
+                        h2.companyInsights.companyMoodRho >= 0.25 ? (
+                        'Més companyia durant el dia s’associa amb un estat d’ànim més alt.'
+                      ) : (
+                        'El grau de companyia mostra una relació suau o variable amb l’ànim.'
+                      )}
+                    </p>
+                    {showTechnical && (
+                      <p className="mt-1 text-[11px] text-[#5B6963]">
+                        ρ companyia–ànim = {h2.companyInsights.companyMoodRho ?? '—'} (n=
+                        {h2.companyInsights.companySampleSize}) · dies soledat ={' '}
+                        {h2.companyInsights.lonelyDaysCount}
+                      </p>
+                    )}
+                  </div>
+                )}
+
+                {h2.socialMediaInsights && (
+                  <div className="rounded-2xl border border-[#EFEAE0] bg-[#FAF8F4]/70 p-4 text-xs sm:col-span-2">
+                    <div className="flex items-center gap-1.5 font-semibold text-[#1E2623]">
+                      <Smartphone className="h-3.5 w-3.5 text-[#A65336]" aria-hidden="true" />
+                      Ús passiu de xarxes socials (&lt; 1 h vs. ≥ 1 h)
+                    </div>
+                    <p className="mt-1.5 leading-relaxed text-[#4B5953]">
+                      {showNumbers ? (
+                        <>
+                          Dies amb menys d’1 h de xarxes:{' '}
+                          <strong className="text-[#1E463B]">
+                            {h2.socialMediaInsights.lowUsageWellbeingAvg}/5
+                          </strong>{' '}
+                          vs. dies amb 1 h o més:{' '}
+                          <strong>{h2.socialMediaInsights.higherUsageWellbeingAvg}/5</strong>.
+                        </>
+                      ) : (
+                        describeDiffQualitatively(
+                          h2.socialMediaInsights.lowUsageWellbeingAvg -
+                            h2.socialMediaInsights.higherUsageWellbeingAvg
+                        ) + ' en dies amb menys d’1 hora de consum passiu de xarxes.'
+                      )}
+                    </p>
+                    {showTechnical && (
+                      <p className="mt-1 text-[11px] text-[#5B6963]">
+                        n (&lt; 1 h) = {h2.socialMediaInsights.lowCount} · n (≥ 1 h) ={' '}
+                        {h2.socialMediaInsights.higherCount}
+                      </p>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Top daily activities associated with higher wellbeing */}
+            {h2.activityAssociations.length > 0 && (
+              <div className="space-y-2.5">
+                <h3 className="text-sm font-semibold text-[#1E2623]">
+                  Activitats del dia amb més retorn observat
+                </h3>
+                <div className="grid gap-2.5 sm:grid-cols-2">
+                  {h2.activityAssociations.map((item) => {
+                    const catLabel =
+                      ACTIVITY_CATEGORIES.find((c) => c.id === item.category)?.label ?? '';
+                    return (
+                      <div
+                        key={item.activityId}
+                        className="rounded-2xl border border-[#EFEAE0] bg-[#FAF8F4]/70 p-3.5 text-xs"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="font-semibold text-[#1E2623]">{item.label}</p>
+                          <span className="rounded-full bg-[#EFEAE0] px-2 py-0.5 text-[10px] font-medium text-[#4B5953]">
+                            {catLabel}
+                          </span>
+                        </div>
+                        <p className="mt-1 text-[#4B5953]">
+                          {showNumbers ? (
+                            <>
+                              Benestar:{' '}
+                              <strong
+                                className={
+                                  item.wellbeingDiff >= 0 ? 'text-[#1E463B]' : 'text-[#8B3F25]'
+                                }
+                              >
+                                {formatSigned(item.wellbeingDiff)}
+                              </strong>{' '}
+                              (ànim {formatSigned(item.moodDiff)} · energia{' '}
+                              {formatSigned(item.energyDiff)})
+                            </>
+                          ) : (
+                            describeDiffQualitatively(item.wellbeingDiff)
+                          )}
+                        </p>
+                        {showTechnical && (
+                          <p className="mt-1 text-[11px] text-[#5B6963]">
+                            Spearman ρ = {item.spearmanRho ?? '—'} · fet {item.doneCount} d / no fet{' '}
+                            {item.notDoneCount} d
+                          </p>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
             {h2.weekdayProfile && (
               <div className="space-y-2">
                 <h3 className="text-sm font-semibold text-[#1E2623]">
@@ -790,6 +1080,60 @@ export function ProgressView({
                         {showNumbers
                           ? `${formatSigned(p.diff)} (${p.doneDays} d)`
                           : describeDiffQualitatively(p.diff)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {h3.activityCategoryImpacts.length > 0 && (
+              <div className="space-y-2">
+                <h3 className="text-sm font-semibold text-[#1E2623]">
+                  Activitats per àmbit (A casa, Ciutat, Activitat)
+                </h3>
+                <div className="grid gap-2 sm:grid-cols-3">
+                  {h3.activityCategoryImpacts.map((c) => (
+                    <div
+                      key={c.category}
+                      className="flex items-center justify-between rounded-xl border border-[#EFEAE0] bg-[#FAF8F4]/70 px-3.5 py-2.5 text-xs"
+                    >
+                      <span className="font-medium text-[#1E2623]">{c.label}</span>
+                      <span
+                        className={`font-semibold ${
+                          c.diff >= 0 ? 'text-[#1E463B]' : 'text-[#8B3F25]'
+                        }`}
+                      >
+                        {showNumbers
+                          ? `${formatSigned(c.diff)} (${c.doneDays} d)`
+                          : describeDiffQualitatively(c.diff)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {h3.contextTagImpacts.length > 0 && (
+              <div className="space-y-2">
+                <h3 className="text-sm font-semibold text-[#1E2623]">
+                  Pes del context extern (per no culpabilitzar els hàbits)
+                </h3>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {h3.contextTagImpacts.map((ctx) => (
+                    <div
+                      key={ctx.tag}
+                      className="flex items-center justify-between rounded-xl border border-[#EFEAE0] bg-[#FAF8F4]/70 px-3.5 py-2.5 text-xs"
+                    >
+                      <span className="font-medium text-[#1E2623]">{ctx.label}</span>
+                      <span
+                        className={`font-semibold ${
+                          ctx.wellbeingDiff >= 0 ? 'text-[#1E463B]' : 'text-[#8B3F25]'
+                        }`}
+                      >
+                        {showNumbers
+                          ? `${formatSigned(ctx.wellbeingDiff)} (${ctx.daysCount} d)`
+                          : describeDiffQualitatively(ctx.wellbeingDiff)}
                       </span>
                     </div>
                   ))}

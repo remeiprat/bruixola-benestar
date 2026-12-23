@@ -2,6 +2,7 @@ import type {
   ActiveHabit,
   ArchivedHabitInfo,
   AssessmentRecord,
+  DailyActivityOption,
   DailyCheckIn,
   WellbeingAppState,
 } from '../types/wellbeing';
@@ -106,6 +107,30 @@ export function mergeAppStates(
   const habitHistory =
     Object.keys(habitHistoryMap).length > 0 ? habitHistoryMap : undefined;
 
+  // 3c. Merge customizable activity catalog & archive
+  const localActsTs = toTimestamp(local.activitiesUpdatedAt);
+  const remoteActsTs = toTimestamp(remote.activitiesUpdatedAt);
+  let activityCatalog = local.activityCatalog;
+  let activitiesUpdatedAt = local.activitiesUpdatedAt;
+
+  if (!local.activityCatalog && remote.activityCatalog) {
+    activityCatalog = remote.activityCatalog;
+    activitiesUpdatedAt = remote.activitiesUpdatedAt;
+  } else if (remote.activityCatalog && remoteActsTs > localActsTs) {
+    activityCatalog = remote.activityCatalog;
+    activitiesUpdatedAt = remote.activitiesUpdatedAt;
+  }
+
+  const activityHistoryMap: Record<string, DailyActivityOption> = {
+    ...(remote.activityHistory ?? {}),
+    ...(local.activityHistory ?? {}),
+  };
+  for (const item of [...(remote.activityCatalog ?? []), ...(local.activityCatalog ?? [])]) {
+    activityHistoryMap[item.id] = item;
+  }
+  const activityHistory =
+    Object.keys(activityHistoryMap).length > 0 ? activityHistoryMap : undefined;
+
   // 4. Pick newest reminder settings
   let reminders = local.reminders;
   if (!local.reminders && remote.reminders) {
@@ -126,6 +151,9 @@ export function mergeAppStates(
     activeHabits,
     ...(habitHistory ? { habitHistory } : {}),
     ...(habitsUpdatedAt ? { habitsUpdatedAt } : {}),
+    ...(activityCatalog ? { activityCatalog } : {}),
+    ...(activityHistory ? { activityHistory } : {}),
+    ...(activitiesUpdatedAt ? { activitiesUpdatedAt } : {}),
     checkIns: mergedCheckIns,
     ...(reminders ? { reminders } : {}),
     ...(analyticsDisplayMode ? { analyticsDisplayMode } : {}),
@@ -134,18 +162,41 @@ export function mergeAppStates(
 }
 
 function canonicalizeState(state: WellbeingAppState): string {
-  const sortedCheckIns: Record<string, DailyCheckIn> = {};
+  const sortedCheckIns: Record<string, unknown> = {};
   for (const key of Object.keys(state.checkIns).sort()) {
     const entry = state.checkIns[key];
     sortedCheckIns[key] = {
       date: entry.date,
       mood: entry.mood,
       energy: entry.energy,
-      completedHabitIds: [...entry.completedHabitIds],
+      stress: entry.stress ?? null,
+      meaning: entry.meaning ?? null,
+      sleepDuration: entry.sleepDuration ?? null,
+      sleepQuality: entry.sleepQuality ?? null,
+      companyLevel: entry.companyLevel ?? null,
+      feltLonely: entry.feltLonely ?? null,
+      activityIds: [...(entry.activityIds ?? [])].sort(),
+      natureMinutes: entry.natureMinutes ?? null,
+      socialMediaUsage: entry.socialMediaUsage ?? null,
+      contextTags: [...(entry.contextTags ?? [])].sort(),
+      completedHabitIds: [...entry.completedHabitIds].sort(),
       note: entry.note,
       updatedAt: entry.updatedAt,
     };
   }
+
+  const mergedActivityHistoryForCanon: Record<string, DailyActivityOption> = {
+    ...(state.activityHistory ?? {}),
+  };
+  for (const item of state.activityCatalog ?? []) {
+    mergedActivityHistoryForCanon[item.id] = item;
+  }
+  const sortedActivityHistory =
+    Object.keys(mergedActivityHistoryForCanon).length > 0
+      ? Object.fromEntries(
+          Object.entries(mergedActivityHistoryForCanon).sort(([k1], [k2]) => k1.localeCompare(k2))
+        )
+      : null;
 
   const mergedHabitHistoryForCanon: Record<string, { title: string; factorId: string }> = {};
   for (const [k, v] of Object.entries(state.habitHistory ?? {})) {
@@ -198,6 +249,9 @@ function canonicalizeState(state: WellbeingAppState): string {
     })),
     habitHistory: sortedHabitHistory,
     habitsUpdatedAt: state.habitsUpdatedAt ?? null,
+    activityCatalog: state.activityCatalog ?? null,
+    activityHistory: sortedActivityHistory,
+    activitiesUpdatedAt: state.activitiesUpdatedAt ?? null,
     checkIns: sortedCheckIns,
     reminders: state.reminders
       ? {

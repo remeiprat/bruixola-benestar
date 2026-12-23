@@ -8,14 +8,17 @@ import { ProgressView } from './components/views/ProgressView';
 import { RemindersModal } from './components/views/RemindersModal';
 import { SettingsModal } from './components/views/SettingsModal';
 import { TodayView } from './components/views/TodayView';
+import { DEFAULT_ACTIVITY_CATALOG } from './data/dailyVariables';
 import { MAX_ACTIVE_HABITS } from './data/wellbeingEvidence';
 import { useGoogleDriveSync } from './hooks/useGoogleDriveSync';
 import { useReminders } from './hooks/useReminders';
 import type {
   ActiveHabit,
+  ActivityCategoryId,
   AnalyticsDisplayMode,
   AppTab,
   AssessmentRecord,
+  DailyActivityOption,
   DailyCheckIn,
   FactorId,
   ReminderSettings,
@@ -36,6 +39,11 @@ export function App() {
   const effectiveReminders = useMemo(
     () => state.reminders ?? createDefaultReminderSettings(),
     [state.reminders]
+  );
+
+  const effectiveActivityCatalog = useMemo(
+    () => state.activityCatalog ?? DEFAULT_ACTIVITY_CATALOG,
+    [state.activityCatalog]
   );
 
   const remindersController = useReminders(effectiveReminders, state.checkIns);
@@ -157,6 +165,64 @@ export function App() {
     }));
   };
 
+  const handleAddActivity = (label: string, category: ActivityCategoryId) => {
+    const clean = label.trim();
+    if (!clean) return;
+    setState((prev) => {
+      const current = prev.activityCatalog ?? DEFAULT_ACTIVITY_CATALOG;
+      if (current.some((a) => a.label.toLowerCase() === clean.toLowerCase())) {
+        return prev;
+      }
+      const nextOption: DailyActivityOption = {
+        id: `act-custom-${Date.now()}`,
+        label: clean.slice(0, 60),
+        category,
+      };
+      const nextHistory: Record<string, DailyActivityOption> = {
+        ...(prev.activityHistory ?? {}),
+      };
+      for (const item of current) nextHistory[item.id] = item;
+      nextHistory[nextOption.id] = nextOption;
+      return {
+        ...prev,
+        activityCatalog: [...current, nextOption],
+        activityHistory: nextHistory,
+        activitiesUpdatedAt: new Date().toISOString(),
+      };
+    });
+  };
+
+  const handleRemoveActivity = (activityId: string) => {
+    setState((prev) => {
+      const current = prev.activityCatalog ?? DEFAULT_ACTIVITY_CATALOG;
+      const nextHistory: Record<string, DailyActivityOption> = {
+        ...(prev.activityHistory ?? {}),
+      };
+      for (const item of current) nextHistory[item.id] = item;
+      return {
+        ...prev,
+        activityCatalog: current.filter((a) => a.id !== activityId),
+        activityHistory: nextHistory,
+        activitiesUpdatedAt: new Date().toISOString(),
+      };
+    });
+  };
+
+  const handleRestoreDefaultActivities = () => {
+    setState((prev) => {
+      const nextHistory: Record<string, DailyActivityOption> = {
+        ...(prev.activityHistory ?? {}),
+      };
+      for (const item of DEFAULT_ACTIVITY_CATALOG) nextHistory[item.id] = item;
+      return {
+        ...prev,
+        activityCatalog: DEFAULT_ACTIVITY_CATALOG,
+        activityHistory: nextHistory,
+        activitiesUpdatedAt: new Date().toISOString(),
+      };
+    });
+  };
+
   const handleImportState = (nextState: WellbeingAppState) => {
     setState(nextState);
     setIsRetakingAssessment(false);
@@ -208,10 +274,14 @@ export function App() {
         {activeTab === 'avui' && (
           <TodayView
             activeHabits={state.activeHabits}
+            activityCatalog={effectiveActivityCatalog}
             checkIns={state.checkIns}
             reminders={effectiveReminders}
             showDailyInAppReminder={remindersController.showDailyInAppReminder}
             onSaveCheckIn={handleSaveCheckIn}
+            onAddActivity={handleAddActivity}
+            onRemoveActivity={handleRemoveActivity}
+            onRestoreDefaultActivities={handleRestoreDefaultActivities}
             onGoToPlan={() => setActiveTab('pla')}
             onOpenEvidenceForFactor={openEvidenceForFactor}
             onOpenReminders={() => setIsRemindersOpen(true)}
@@ -235,6 +305,8 @@ export function App() {
             checkIns={state.checkIns}
             activeHabits={state.activeHabits}
             habitHistory={state.habitHistory}
+            activityCatalog={effectiveActivityCatalog}
+            activityHistory={state.activityHistory}
             assessmentHistory={state.assessmentHistory}
             displayMode={state.analyticsDisplayMode ?? 'standard'}
             onChangeDisplayMode={handleChangeAnalyticsMode}

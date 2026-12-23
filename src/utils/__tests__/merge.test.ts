@@ -224,4 +224,24 @@ describe('mergeAppStates', () => {
     expect(merged.habitHistory?.h1?.title).toBe('Caminar 15 min');
     expect(merged.habitHistory?.h2?.title).toBe('Dormir 7-8 h');
   });
+
+  it('merges custom activityCatalog by newest timestamp and preserves removed activities in activityHistory', () => {
+    const local: WellbeingAppState = {
+      ...createInitialState(),
+      onboardingCompleted: true,
+      activityCatalog: [{ id: 'a1', label: 'llegir', category: 'a_casa' }],
+      activitiesUpdatedAt: '2026-12-20T10:00:00.000Z',
+    };
+    const remote: WellbeingAppState = {
+      ...createInitialState(),
+      onboardingCompleted: true,
+      activityCatalog: [{ id: 'a2', label: 'tocar saxo', category: 'a_casa' }],
+      activitiesUpdatedAt: '2026-12-22T10:00:00.000Z',
+    };
+
+    const merged = mergeAppStates(local, remote);
+    expect(merged.activityCatalog?.map((a) => a.id)).toEqual(['a2']);
+    expect(merged.activityHistory?.a1?.label).toBe('llegir');
+    expect(merged.activityHistory?.a2?.label).toBe('tocar saxo');
+  });
 });
